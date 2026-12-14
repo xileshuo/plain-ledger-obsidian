@@ -469,16 +469,18 @@ function getLifeOsMaxOverlayZIndex() {
   return max + 500;
 }
 
-function isObsidianSettingsOpen(app) {
-  try {
-    const setting = app?.setting;
-    if (!setting) return false;
-    if (setting.activeTab) return true;
-    const el = setting.containerEl;
-    if (el?.isConnected && el.offsetParent !== null) return true;
-  } catch (_) { /* ignore */ }
+function isObsidianSettingsOpen() {
   for (const c of document.querySelectorAll(".modal-container")) {
-    if (c.querySelector(".vertical-tab-content, .vertical-tab-header")) return true;
+    if (!c.querySelector(".vertical-tab-content, .vertical-tab-header")) continue;
+    try {
+      const style = window.getComputedStyle(c);
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      const rect = c.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) continue;
+    } catch (_) {
+      continue;
+    }
+    return true;
   }
   return false;
 }

@@ -162,6 +162,7 @@ function stripAmountFromText(raw, amount) {
   t = t.replace(/([零〇一二两三四五六七八九十百千万]{1,4})\s*$/g, " ");
   t = t.replace(/20\d{2}[-\/.年]\d{1,2}[-\/.月]\d{1,2}日?/g, " ");
   t = t.replace(/昨天|前天|今天|刚才/g, " ");
+  t = t.replace(new RegExp(WEEKDAY_TOKEN_SRC, "g"), " ");
   t = t.replace(/\d{1,2}月\d{1,2}日?/g, " ");
   t = t.replace(/(?:^|\s)\d{1,2}[.\-/]\d{1,2}日?(?=\s|[^\d]|$)/g, " ");
   t = t.replace(/花了|花费|支出|收入|买了|付了|消费|转账/g, " ");
@@ -360,6 +361,44 @@ function parseCalendarDate(year, month, day, refNow) {
   return d;
 }
 
+const WEEKDAY_INDEX = { 天: 0, 日: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+const WEEKDAY_TOKEN_SRC = "(上个|下个|这个|上|下|这|本)?(周|星期|礼拜)([一二三四五六日天])";
+const WEEKDAY_TOKEN_RE = new RegExp(WEEKDAY_TOKEN_SRC, "g");
+
+function startOfWeekMonday(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const sinceMon = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - sinceMon);
+  return d;
+}
+
+function dateOnWeek(weekMonday, weekday) {
+  const add = weekday === 0 ? 6 : weekday - 1;
+  const d = new Date(weekMonday);
+  d.setDate(d.getDate() + add);
+  return d;
+}
+
+/** 周天/上周三/这周五。没写上/这/下时，取不晚于今天的最近一个周几。 */
+function parseWeekdayDate(raw, now) {
+  const hit = String(raw || "").match(new RegExp(WEEKDAY_TOKEN_SRC));
+  if (!hit) return null;
+  const prefix = hit[1] || "";
+  const weekday = WEEKDAY_INDEX[hit[3]];
+  if (weekday == null) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let week = startOfWeekMonday(today);
+  if (prefix.startsWith("上")) week.setDate(week.getDate() - 7);
+  else if (prefix.startsWith("下")) week.setDate(week.getDate() + 7);
+  else if (!prefix) {
+    const thisWeek = dateOnWeek(week, weekday);
+    if (thisWeek.getTime() > today.getTime()) week.setDate(week.getDate() - 7);
+  }
+  const d = dateOnWeek(week, weekday);
+  d.setHours(now.getHours(), now.getMinutes(), 0, 0);
+  return d;
+}
+
 function parseRelativeDate(text) {
   const now = new Date();
   const raw = String(text || "");
@@ -391,6 +430,9 @@ function parseRelativeDate(text) {
     if (isTrailingMoneyToken(raw, hit.index ?? 0, hit[0])) continue;
     return parseCalendarDate(null, parseInt(hit[2], 10), parseInt(hit[3], 10), now);
   }
+
+  const weekday = parseWeekdayDate(raw, now);
+  if (weekday) return weekday;
 
   return now;
 }
@@ -579,7 +621,7 @@ function parseSmartInput(text, categories, globalKeywords, transactions) {
   if (!note && result.matchReason === "fallback") note = textForMatch || "";
 
   const now = new Date();
-  const explicitDate = /(?:^|\s)(\d{1,2})[.\-/](\d{1,2})|月|年|昨天|前天/.test(raw);
+  const explicitDate = /(?:^|\s)(\d{1,2})[.\-/](\d{1,2})|月|年|昨天|前天|周|星期|礼拜/.test(raw);
   const useNoon = explicitDate && dateKey(refDate) !== dateKey(now);
   const timePart = useNoon
     ? "12:00"

@@ -351,6 +351,13 @@ function reimbursementLabel(t) {
   return "待报销";
 }
 
+/** 统计用金额。待报销只是进度标记；已报回的部分不再算支出，收入不变。 */
+function flowStatAmount(t) {
+  const amt = roundMoney(t?.amount);
+  if (!t || t.flow !== "expense" || !t.reimburse) return amt;
+  return roundMoney(Math.max(0, amt - Math.min(roundMoney(t.reimbursedAmount), Math.max(0, amt))));
+}
+
 function installmentLabel(t) {
   const i = Number(t?.installmentIndex) || 0;
   const n = Number(t?.installmentPeriods) || 0;
@@ -456,7 +463,7 @@ function reportFilterTrendPoints(flowList, period, refDate) {
     flowList.forEach((t) => {
       const d = parseInt(String(t.datetime).slice(8, 10), 10);
       if (!d) return;
-      dayMap[d] = (dayMap[d] || 0) + (Number(t.amount) || 0);
+      dayMap[d] = (dayMap[d] || 0) + flowStatAmount(t);
     });
     return Array.from({ length: daysInMonth }, (_, i) => {
       const day = i + 1;
@@ -472,7 +479,7 @@ function reportFilterTrendPoints(flowList, period, refDate) {
   flowList.forEach((t) => {
     const mk = String(t.datetime).slice(0, 7);
     if (!mk) return;
-    monthMap[mk] = (monthMap[mk] || 0) + (Number(t.amount) || 0);
+    monthMap[mk] = (monthMap[mk] || 0) + flowStatAmount(t);
   });
   const keys = Object.keys(monthMap).sort();
   if (period === "year") {
@@ -948,7 +955,7 @@ function monthSettleBalance(transactions, monthKey) {
   (transactions || []).forEach((t) => {
     if (!isSettleBaseTx(t)) return;
     if (!inRange(t.datetime, r.start, r.end)) return;
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "income") income += amt;
     else expense += amt;
   });
@@ -964,7 +971,7 @@ function yearToDateSettleBalance(transactions, year, throughMonth) {
   (transactions || []).forEach((t) => {
     if (!isSettleBaseTx(t)) return;
     if (!inRange(t.datetime, start, end)) return;
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "income") income += amt;
     else expense += amt;
   });
@@ -981,7 +988,7 @@ function yearToDateSettleBalanceThroughDate(transactions, refDate) {
   (transactions || []).forEach((t) => {
     if (!isSettleBaseTx(t)) return;
     if (!inRange(t.datetime, start, end)) return;
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "income") income += amt;
     else expense += amt;
   });
@@ -1111,7 +1118,7 @@ function earliestSettleYear(transactions) {
 }
 
 function sumFlow(list, flow) {
-  return list.filter((t) => t.flow === flow).reduce((a, t) => a + (Number(t.amount) || 0), 0);
+  return list.filter((t) => t.flow === flow).reduce((a, t) => a + flowStatAmount(t), 0);
 }
 
 function amountMatch(a, b) {
@@ -1203,7 +1210,7 @@ function fixedAutoExpenseInPeriod(allTx, period, refDate) {
       || (t.tags || []).includes("订阅")
       || (t.tags || []).includes("周期")
     ))
-    .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    .reduce((a, t) => a + flowStatAmount(t), 0);
 }
 
 function budgetOverrunCategoryHints(list, categories, budgetTotal) {
@@ -1248,6 +1255,9 @@ function applyUiStateToView(view, uiState) {
   if (uiState.homeSubview) view.homeSubview = uiState.homeSubview;
   if (uiState.period) view.period = uiState.period;
   if (uiState.reportFlow) view.reportFlow = uiState.reportFlow;
+  if (uiState.reportSummary === "income" || uiState.reportSummary === "expense" || uiState.reportSummary === "balance") {
+    view.reportSummary = uiState.reportSummary;
+  }
   if (typeof uiState.reportTopic === "string") view.reportTopic = uiState.reportTopic;
   if (uiState.reportPresetId) view._reportPresetId = uiState.reportPresetId;
   if (uiState.reportGroupMode) view.reportGroupMode = uiState.reportGroupMode;
@@ -1264,6 +1274,7 @@ function snapshotUiStateFromView(view) {
     homeSubview: view.homeSubview || "list",
     period: view.period || "month",
     reportFlow: view.reportFlow || "expense",
+    reportSummary: view.reportSummary || view.reportFlow || "expense",
     reportTopic: view.reportTopic || "",
     reportPresetId: view._reportPresetId || "",
     reportGroupMode: view.reportGroupMode || "category",
@@ -1357,8 +1368,9 @@ function categoryStats(list, categories, flow) {
     const k = t.category || "未分类";
     if (!map.has(k)) map.set(k, { amount: 0, count: 0 });
     const o = map.get(k);
-    o.amount += Number(t.amount) || 0;
-    o.count += 1;
+    const amt = flowStatAmount(t);
+    o.amount += amt;
+    if (amt > 0.004) o.count += 1;
   });
   return [...map.entries()]
     .map(([name, v]) => ({
@@ -1369,6 +1381,7 @@ function categoryStats(list, categories, flow) {
       pct: (v.amount / total) * 100,
       meta: getCategoryMeta(categories, name),
     }))
+    .filter((s) => s.amount > 0.004)
     .sort((a, b) => b.amount - a.amount);
 }
 
@@ -1454,8 +1467,9 @@ function subcategoryStats(list, categories, flow) {
     const key = `${cat}\0${sub}`;
     if (!map.has(key)) map.set(key, { cat, sub, amount: 0, count: 0 });
     const o = map.get(key);
-    o.amount += Number(t.amount) || 0;
-    o.count += 1;
+    const amt = flowStatAmount(t);
+    o.amount += amt;
+    if (amt > 0.004) o.count += 1;
   });
   const subCounts = new Map();
   map.forEach((v) => subCounts.set(v.sub, (subCounts.get(v.sub) || 0) + 1));
@@ -1484,6 +1498,7 @@ function subcategoryStats(list, categories, flow) {
         meta,
       };
     })
+    .filter((s) => s.amount > 0.004)
     .sort((a, b) => b.amount - a.amount);
 }
 
@@ -1508,7 +1523,7 @@ function dailyExpenseSeries(list, year, month) {
   const arr = new Array(days).fill(0);
   list.filter((t) => t.flow === "expense").forEach((t) => {
     const d = parseDateTime(t.datetime);
-    if (d >= r.start && d <= r.end) arr[d.getDate() - 1] += Number(t.amount) || 0;
+    if (d >= r.start && d <= r.end) arr[d.getDate() - 1] += flowStatAmount(t);
   });
   return arr;
 }
@@ -1517,7 +1532,7 @@ function monthlyFlowPoints(list, year, flow = "expense") {
   const arr = new Array(12).fill(0);
   list.filter((t) => t.flow === flow).forEach((t) => {
     const d = parseDateTime(t.datetime);
-    if (d.getFullYear() === year) arr[d.getMonth()] += Number(t.amount) || 0;
+    if (d.getFullYear() === year) arr[d.getMonth()] += flowStatAmount(t);
   });
   return arr.map((value, i) => ({
     value,
@@ -1554,7 +1569,7 @@ function recentWeeklyFlowPoints(allTx, refDate, count = 7, flow = "expense") {
     we.setHours(23, 59, 59, 999);
     const total = allTx
       .filter((t) => t.flow === flow && inRange(t.datetime, ws, we))
-      .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      .reduce((a, t) => a + flowStatAmount(t), 0);
     const day = ws.getDay() || 7;
     const th = new Date(ws);
     th.setDate(ws.getDate() + 4 - day);
@@ -1581,7 +1596,7 @@ function weekDailyFlowPoints(allTx, refDate, flow = "expense") {
     de.setHours(23, 59, 59, 999);
     const total = allTx
       .filter((t) => t.flow === flow && inRange(t.datetime, ds, de))
-      .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      .reduce((a, t) => a + flowStatAmount(t), 0);
     points.push({
       value: total,
       label: weekdayLabels[i],
@@ -1760,7 +1775,7 @@ function dailyFlowMap(list, year, month) {
     const d = parseDateTime(t.datetime);
     if (d < r.start || d > r.end) return;
     const day = d.getDate();
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "expense") map[day].expense += amt;
     else if (t.flow === "income") map[day].income += amt;
     map[day].count += 1;
@@ -2681,9 +2696,16 @@ class LedgerStore {
 
   async generateRecurring(id) {
     const item = (this.data.recurring || []).find((r) => r.id === id);
-    if (!item || item.active === false) return;
+    if (!item || !isRecurringActive(item)) return false;
     const dateStr = item.nextDate || dateKey(new Date());
-    await this._generateRecurringAt(item, dateStr);
+    return this._generateRecurringAt(item, dateStr);
+  }
+
+  async generateSubscription(id) {
+    const item = (this.data.subscriptions || []).find((s) => s.id === id);
+    if (!item || !isSubscriptionRenewing(item)) return false;
+    const dateStr = item.nextDate || dateKey(new Date());
+    return this._generateSubscriptionAt(item, dateStr);
   }
 
   _installmentTx(plan, index, dateStr, time) {
@@ -2788,33 +2810,11 @@ class LedgerStore {
     const pay = roundMoney(amount);
     if (left <= 0 || pay <= 0) return false;
     const got = roundMoney(Math.min(pay, left));
-    const now = new Date();
-    const income = {
-      id: uid(),
-      datetime: `${dateKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
-      flow: "income",
-      category: "报销到账",
-      subcategory: tx.category || "",
-      amount: got,
-      note: `报销入账 · ${tx.note || tx.subcategory || tx.category || ""}`.replace(/\s+$/, ""),
-      reimburse: false,
-      reimbursedAmount: 0,
-      discount: 0,
-      tags: [],
-      member: "",
-      ledger: tx.ledger || this.data.ledger || "",
-      accountOut: "",
-      accountIn: "",
-      source: "reimburse",
-      reimburseFor: tx.id,
-    };
+    // 支出在事件发生时已经入账。报销回来只把这笔标成已报销，不再另记一笔收入。
     tx.reimbursedAmount = roundMoney((Number(tx.reimbursedAmount) || 0) + got);
-    this.data.transactions.unshift(income);
-    this._ensureCategoryForTx(income);
     await this.save();
-    await appendPlainLedgerDailyNote(this.plugin.app, this.plugin, income);
     await this.processCarryovers();
-    return true;
+    return { got, left: reimbursementOutstanding(tx) };
   }
 
   async recordPendingDue(kind, id) {
@@ -3306,6 +3306,9 @@ class LedgerDashboardView extends ItemView {
     this.period = ui.period;
     this.refDate = new Date();
     this.reportFlow = ui.reportFlow || "expense";
+    this.reportSummary = (ui.reportSummary === "income" || ui.reportSummary === "expense" || ui.reportSummary === "balance")
+      ? ui.reportSummary
+      : this.reportFlow;
     this.listSearch = ui.listSearch || "";
     this.listCategory = ui.listCategory || "all";
     this.listReimburseOnly = !!ui.listReimburseOnly;
@@ -3729,7 +3732,13 @@ class LedgerDashboardView extends ItemView {
           text: f === "expense" ? "支出" : "收入",
           cls: this.reportFlow === f ? "active" : "",
         });
-        b.onclick = () => { this.reportFlow = f; persistDashboardUiState(this.plugin, this); this.render(); };
+        b.onclick = () => {
+          this.reportFlow = f;
+          this.reportSummary = f;
+          this.expandedReportCats.clear();
+          persistDashboardUiState(this.plugin, this);
+          this.render();
+        };
       });
     }
     if (this.period !== "all") {
@@ -3804,15 +3813,13 @@ class LedgerDashboardView extends ItemView {
       this.renderCalendarInto(immersive, scroll);
       return;
     }
-    const isMobileHome = this.root?.hasClass("plg-mobile");
     this.renderHomeSummary(immersive, data, now);
-    if (!isMobileHome) {
-      renderPendingDuesPanel(immersive, this.plugin, {
-        limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
-        collapsible: true,
-        onRefresh: () => this.render(),
-      });
-    }
+    const pendingSlot = scroll.createDiv({ cls: "plg-home-pending-slot" });
+    renderPendingDuesPanel(pendingSlot, this.plugin, {
+      limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
+      listOnly: true,
+      onRefresh: () => this.render(),
+    });
     const listCard = scroll.createDiv({ cls: "plg-card plg-home-list-card" });
     this.renderHomeBillSection(listCard, data, now);
   }
@@ -3825,7 +3832,6 @@ class LedgerDashboardView extends ItemView {
 
     const mExp = sumFlow(monthTxBase, "expense");
     const mInc = sumFlow(monthTxBase, "income");
-    const balance = mInc - mExp;
     const budgetExp = mExp;
     const budget = Number(this.plugin.settings.monthlyBudget) || 0;
     // 预算填 0 = 不启用；此时不算百分比、超支、剩余，避免把「未设置」显示成大红负数
@@ -3874,16 +3880,49 @@ class LedgerDashboardView extends ItemView {
         text: `环${sign}${expChain.pct.toFixed(1)}%`,
       });
     }
-    const sideStats = mainRow.createDiv({ cls: "plg-banner-side-stats" });
-    const incLine = sideStats.createDiv({ cls: "plg-banner-side-line" });
-    incLine.createSpan({ cls: "plg-banner-side-label", text: "收入" });
-    incLine.createSpan({ cls: "plg-banner-side-val inc", text: fmtMoney(mInc) });
-    const balLine = sideStats.createDiv({ cls: "plg-banner-side-line" });
-    balLine.createSpan({ cls: "plg-banner-side-label", text: BALANCE_TERM_MONTHLY });
-    balLine.createSpan({
-      cls: "plg-banner-side-val " + (balance >= 0 ? "inc" : "over"),
-      text: fmtMoney(balance),
+    const pendingDues = collectPendingDues(data, now);
+    const pendingTotal = pendingDues.reduce((sum, due) => sum + due.amount, 0);
+    const pendingOverdue = pendingDues.filter((due) => due.overdue).length;
+    const pendingOpen = !!this.plugin.settings.uiState?.pendingDuesExpanded;
+    const sideStats = mainRow.createDiv({
+      cls: "plg-banner-side-stats plg-banner-pending"
+        + (pendingDues.length ? " is-button" : " is-done")
+        + (pendingOverdue ? " is-overdue" : "")
+        + (pendingOpen ? " is-open" : ""),
     });
+    if (!pendingDues.length) {
+      sideStats.setText("本月已入完");
+    } else {
+      sideStats.setAttr("role", "button");
+      sideStats.setAttr("tabindex", "0");
+      sideStats.setAttr("aria-expanded", pendingOpen ? "true" : "false");
+      sideStats.setAttr("aria-label", `待入账 ${pendingDues.length} 笔，合计 ${fmtMoney(pendingTotal)}`);
+      if (pendingOverdue) sideStats.setAttr("title", `${pendingOverdue} 笔已到期`);
+      sideStats.createDiv({ cls: "plg-banner-pending-label", text: `待入账 ${pendingDues.length} 笔` });
+      sideStats.createDiv({
+        cls: "plg-banner-pending-amt" + (pendingOverdue ? " is-overdue" : ""),
+        text: fmtMoney(pendingTotal),
+      });
+      const togglePending = () => {
+        this.plugin.settings.uiState = this.plugin.settings.uiState || {};
+        const next = !this.plugin.settings.uiState.pendingDuesExpanded;
+        this.plugin.settings.uiState.pendingDuesExpanded = next;
+        if (!next) this.plugin.settings.uiState.pendingDuesShowAll = false;
+        this.plugin.saveSettings();
+        this.render();
+      };
+      sideStats.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePending();
+      });
+      sideStats.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          togglePending();
+        }
+      });
+    }
     const sub = banner.createDiv({ cls: "plg-banner-sub" });
     const ytdInline = sub.createDiv({ cls: "plg-banner-ytd-inline" });
     ytdInline.createSpan({
@@ -4046,19 +4085,6 @@ class LedgerDashboardView extends ItemView {
         onCta: () => this.openBudgetEditor(),
       });
     }
-
-    if (isMobileHome) {
-      const pendingBottom = budgetCard.createDiv({ cls: "plg-budget-pending-bottom" });
-      const expandSlot = budgetCard.createDiv({ cls: "plg-budget-pending-expand" });
-      renderPendingDuesPanel(pendingBottom, this.plugin, {
-        limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
-        collapsible: true,
-        compact: true,
-        variant: "mobile-budget",
-        listHost: expandSlot,
-        onRefresh: () => this.render(),
-      });
-    }
   }
 
   renderHomeBillSection(listCard, data, now) {
@@ -4186,7 +4212,7 @@ class LedgerDashboardView extends ItemView {
       const d = parseDateTime(day + " 12:00");
       const dayExp = items
         .filter((t) => t.flow === "expense" && !isCarryoverTx(t))
-        .reduce((a, t) => a + t.amount, 0);
+        .reduce((a, t) => a + flowStatAmount(t), 0);
       const dayInc = items
         .filter((t) => t.flow === "income" && !isCarryoverTx(t))
         .reduce((a, t) => a + t.amount, 0);
@@ -4447,8 +4473,9 @@ class LedgerDashboardView extends ItemView {
     });
     flowSelect.onchange = () => {
       const next = flowSelect.value;
-      if (this.reportFlow === next) return;
+      if (this.reportFlow === next && this.reportSummary === next) return;
       this.reportFlow = next;
+      this.reportSummary = next;
       this.expandedReportCats.clear();
       persistDashboardUiState(this.plugin, this);
       this.render();
@@ -4499,16 +4526,42 @@ class LedgerDashboardView extends ItemView {
     const inc = sumFlow(list, "income");
     const exp = sumFlow(list, "expense");
     const bal = inc - exp;
+    const focus = this.reportSummary || this.reportFlow || "expense";
     const cards = parent.createDiv({ cls: "plg-summary-cards plg-report-period-mini" });
     [
-      { title: "收入", val: fmtMoney(inc), iconKey: "income", valCls: "plg-mini-inc" },
-      { title: "支出", val: fmtMoney(exp), iconKey: "expense", valCls: "plg-mini-exp" },
-      { title: "结余", val: fmtMoney(bal), iconKey: "balance", valCls: bal >= 0 ? "plg-mini-inc" : "plg-mini-exp" },
+      { id: "income", title: "收入", val: fmtMoney(inc), iconKey: "income", valCls: "plg-mini-inc" },
+      { id: "expense", title: "支出", val: fmtMoney(exp), iconKey: "expense", valCls: "plg-mini-exp" },
+      { id: "balance", title: "结余", val: fmtMoney(bal), iconKey: "balance", valCls: bal >= 0 ? "plg-mini-inc" : "plg-mini-exp" },
     ].forEach((c) => {
-      const mini = cards.createDiv({ cls: "plg-mini-card" });
+      const mini = cards.createDiv({
+        cls: "plg-mini-card plg-mini-card-link",
+      });
+      mini.setAttr("role", "button");
+      mini.setAttr("tabindex", "0");
+      mini.setAttr("aria-pressed", focus === c.id ? "true" : "false");
+      mini.setAttr("aria-label", `查看${c.title}明细`);
       renderPlgNavIcon(mini.createDiv({ cls: "plg-mini-icon" }), c.iconKey, { settings: this.plugin.settings });
       mini.createDiv({ cls: "plg-mini-title", text: c.title });
       mini.createDiv({ cls: c.valCls, text: c.val });
+      const activate = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (c.id === "balance") {
+          if (this.reportSummary === "balance") return;
+          this.reportSummary = "balance";
+        } else {
+          if (this.reportSummary === c.id && this.reportFlow === c.id) return;
+          this.reportFlow = c.id;
+          this.reportSummary = c.id;
+        }
+        this.expandedReportCats.clear();
+        persistDashboardUiState(this.plugin, this);
+        this.render();
+      };
+      mini.addEventListener("click", activate);
+      mini.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") activate(e);
+      });
     });
   }
 
@@ -4616,6 +4669,23 @@ class LedgerDashboardView extends ItemView {
       this.reportTopic,
       this._reportPresetId,
     );
+    if (this.reportSummary === "balance") {
+      const rows = list
+        .filter((t) => t.flow === "income" || t.flow === "expense")
+        .sort((a, b) => b.datetime.localeCompare(a.datetime));
+      const listCard = scroll.createDiv({ cls: "plg-card plg-report-list-card" });
+      const incN = rows.filter((t) => t.flow === "income").length;
+      const expN = rows.filter((t) => t.flow === "expense").length;
+      listCard.createDiv({
+        cls: "plg-card-title",
+        text: `结余明细 · 收入 ${incN} 笔 · 支出 ${expN} 笔`,
+      });
+      rows.forEach((t) => this.renderTxRow(listCard, t, data, { stacked: true }));
+      if (!rows.length) {
+        listCard.createDiv({ cls: "plg-empty", text: "该时段暂无收入或支出" });
+      }
+      return;
+    }
     const stats = reportStatsForGroup(list, data.categories, this.reportFlow, this.reportGroupMode);
     const flowList = list.filter((t) => t.flow === this.reportFlow);
     const total = sumFlow(flowList, this.reportFlow);
@@ -4905,6 +4975,15 @@ class LedgerDashboardView extends ItemView {
       this.clearHomeSummary(immersive);
       const now = new Date();
       this.renderHomeSummary(immersive, data, now);
+      const pendingSlot = this.root.querySelector(".plg-home-pending-slot");
+      if (pendingSlot) {
+        pendingSlot.empty();
+        renderPendingDuesPanel(pendingSlot, this.plugin, {
+          limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
+          listOnly: true,
+          onRefresh: () => this.render(),
+        });
+      }
       refreshPlainLedgerHomeCache(this.plugin);
     }
     const now = new Date();

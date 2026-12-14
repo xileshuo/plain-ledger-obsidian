@@ -217,7 +217,7 @@ function buildCategoryIdentityEditor(parent, draft, opts = {}) {
   const clearBtn = tools.createEl("button", { text: "清除图片", cls: "plg-btn-plain", attr: { type: "button" } });
   card.createDiv({
     cls: "plg-muted plg-cat-identity-hint",
-    text: "默认使用名称首字；可上传图片、从 iconfont 搜索或输入 emoji，三者互斥",
+    text: "默认使用名称首字；可上传图片、从 igoutu 搜索或输入 emoji，三者互斥",
   });
 
   const renderPreview = () => {
@@ -529,10 +529,10 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
   form.createDiv({
     cls: "plg-muted plg-bill-form-hint plg-bill-form-hint-top",
     text: isNewPhase
-      ? "开启新的续费阶段：开始日默认今天；结束日留空则只配置下一笔自动生成，填写结束日可一并补录该区间账单。"
+      ? "开启新阶段：开始日默认今天；结束日留空则只配置下一笔自动生成，填写结束日可一并补录该区间账单。"
       : (mode === "edit"
         ? "可调整金额、周期或起止日期，下方会预览期数与合计；保存后同步更新该阶段全部账单。"
-        : "填写金额、周期与起止日期；系统按周期计算各期扣费日，已有同日账单会自动跳过。"),
+        : "填写金额、周期与起止日期；系统按周期计算各期账单日，已有同日账单会自动跳过。"),
   });
 
   const inferredFromTxs = opts.phaseTxs?.length
@@ -561,7 +561,7 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
   fillCycleSelect(cycleSelect, initialCycle);
 
   const periodsItem = metaRow.createDiv({ cls: "plg-supplement-meta-item" });
-  periodsItem.createSpan({ cls: "plg-supplement-meta-label", text: "期数" });
+  periodsItem.createSpan({ cls: "plg-supplement-meta-label", text: "笔数" });
   const periodsVal = periodsItem.createEl("input", {
     type: "number",
     cls: "plg-field-box plg-field-box-readonly",
@@ -593,8 +593,8 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
   );
   const summaryHint = form.createDiv({ cls: "plg-muted plg-bill-form-hint plg-bill-form-hint-top plg-supplement-summary" });
 
-  const recordLabel = opts.recordLabel || "续费记录";
-  const cycleLabel = opts.cycleLabel || "订阅周期";
+  const recordLabel = opts.recordLabel || "账单";
+  const cycleLabel = opts.cycleLabel || "周期";
 
   function getBillingItem() {
     const start = startDateField?.getValue?.() || "";
@@ -625,11 +625,11 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
     } else if (cycleSelect.value === "custom" && !(parseInt(intervalInput.value, 10) > 0)) {
       summaryHint.textContent = "请填写自定义间隔天数";
     } else if (!dates.length) {
-      summaryHint.textContent = `该区间内没有符合${cycleLabel}的扣费日${cycleHint}`;
+      summaryHint.textContent = `该区间内没有符合${cycleLabel}的账单日${cycleHint}`;
     } else if (mode === "edit") {
       summaryHint.textContent = `预览：${dates.length} 笔 · 合计 ${fmtMoney(dates.length * amount)} · 保存后同步更新${cycleHint}`;
     } else if (skipped && !toAdd.length) {
-      summaryHint.textContent = `所选区间 ${dates.length} 个扣费日均已有记录，无需补录${cycleHint}`;
+      summaryHint.textContent = `所选区间 ${dates.length} 个账单日均已有记录，无需补录${cycleHint}`;
     } else if (skipped) {
       summaryHint.textContent = `预览：将补录 ${toAdd.length} 笔（跳过 ${skipped} 笔已有）· 合计 ${fmtMoney(toAdd.length * amount)} · 写入总账本与${recordLabel}${cycleHint}`;
     } else {
@@ -757,7 +757,7 @@ function buildBillIdentityEditor(parent, draft, meta = {}) {
     cls: "plg-muted plg-cat-identity-hint",
     text: meta.identityHint || (kind === "recurring"
       ? "先选上方入账位置，再填规则名称；选中二级可继承图标"
-      : "默认使用预设或名称首字；可上传图片、从 iconfont 搜索或输入 emoji"),
+      : "默认使用预设或名称首字；可上传图片、从 igoutu 搜索或输入 emoji"),
   });
 
   const previewItem = () => {
@@ -1388,7 +1388,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
       function updateStatus() {
         statusHint.textContent = state.active
           ? "生效中 · 将按周期自动生成账单"
-          : "已暂停 · 不自动生成，历史记账记录保留";
+          : "已暂停 · 不自动生成，历史账单保留";
         statusHint.classList.toggle("paused", !state.active);
       }
       toggle.onchange = () => {
@@ -1396,7 +1396,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
         updateStatus();
       };
 
-      billFormRow(form, "开始时间", (ctrl) => {
+      billFormRow(form, "开始日期", (ctrl) => {
         startDateField = mountDateField(ctrl, {
           value: billingDateValue(bill),
           onChange: (v) => { if (v) applyBillingAnchorFromDate(bill, v); },
@@ -1405,7 +1405,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
 
       hintEl = form.createDiv({
         cls: "plg-muted plg-bill-form-hint",
-        text: "同一二级下可有多条规则（如父亲/母亲健康险）；入账走二级，名称区分各条。续费变更请用「开启新阶段」。",
+        text: "同一二级下可有多条规则（如父亲/母亲健康险）；入账走二级，名称区分各条。金额或周期变了，用「开启新阶段」。",
       });
 
       updateStatus();
@@ -1445,6 +1445,21 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
       refreshCats();
 
       const btnRow = body.createDiv({ cls: "plg-modal-actions" });
+      if (!isNew) {
+        btnRow.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = () => {
+          confirmPlgAction({
+            title: "删除周期规则",
+            message: "确定删除这条周期规则吗？已入账的历史账单不会被删除。",
+            confirmText: "删除",
+            danger: true,
+            onConfirm: async () => {
+              await plugin.store.deleteRecurring(bill.id);
+              onSaved?.();
+              close();
+            },
+          });
+        };
+      }
       btnRow.createEl("button", { text: "取消", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = close;
       btnRow.createEl("button", { text: "保存", cls: "mod-cta", attr: { type: "button" } }).onclick = async () => {
         const title = identityEditor.titleInput.value.trim();
@@ -1455,7 +1470,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
         const subName = (subField?.getValue() || state.subcategory || title).trim();
         if (!subName) return new Notice("请填写入账二级");
         const startDate = startDateField.getValue();
-        if (!startDate) return new Notice("请选择开始时间");
+        if (!startDate) return new Notice("请选择开始日期");
         if (state.cycle === "custom" && !(parseInt(intervalInput.value, 10) > 0)) {
           return new Notice("请填写自定义间隔天数");
         }
@@ -1500,10 +1515,15 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
           const phase = getActiveRecurringPhase(bill);
           if (phase) {
             Object.assign(phase, formData);
-            if (!state.active && !phase.endDate) phase.endDate = dateKey(new Date());
             syncRecurringFromPhase(bill, phase);
           }
-          bill.active = state.active;
+          if (state.active) {
+            bill.active = true;
+            bill.pausedAt = "";
+            if (phase) phase.endDate = "";
+          } else {
+            closeRecurringPhase(bill, bill.pausedAt || dateKey(new Date()));
+          }
         }
         bill.nextDate = computeInitialNextDate(bill, new Date());
         const backfilled = await plugin.store.saveRecurring(bill);
@@ -1598,6 +1618,7 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
     category: sub.category || defaultCat,
     subcategory: sub.subcategory || "",
     cycle: sub.cycle || "monthly",
+    active: isNewSub ? true : isSubscriptionRenewing(sub),
   };
   const modalTitle = isNewSub
     ? "新增订阅"
@@ -1629,7 +1650,7 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
         amountInput.value = sub.amount ? String(sub.amount) : "";
       });
 
-      billFormRow(form, "入账分类", (ctrl) => {
+      billFormRow(form, "入账一级", (ctrl) => {
         catSelect = ctrl.createEl("select");
       });
 
@@ -1663,39 +1684,41 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
       });
       intervalRow.row.toggleClass("plg-is-hidden", state.cycle !== "custom");
 
-      const statusRow = form.createDiv({ cls: "plg-bill-form-row" });
+      const statusRow = form.createDiv({ cls: "plg-bill-form-row plg-recurring-status-row" });
       statusRow.createSpan({ cls: "plg-bill-form-label", text: "状态" });
-      const statusEl = statusRow.createDiv({ cls: "plg-bill-form-control plg-sub-status-text" });
+      const statusCtrl = statusRow.createDiv({ cls: "plg-bill-form-control plg-recurring-status-control" });
+      const switchLabel = statusCtrl.createEl("label", {
+        cls: "plg-slide-switch",
+        attr: { "aria-label": "自动生成状态" },
+      });
+      const toggle = switchLabel.createEl("input", { type: "checkbox" });
+      toggle.checked = state.active;
+      switchLabel.createSpan({ cls: "plg-slide-track" });
+      const statusHint = statusCtrl.createSpan({ cls: "plg-muted plg-recurring-status-hint" });
 
       let startDateField;
-      let pausedDateField;
 
       function updateStatus() {
-        const paused = pausedDateField?.getValue() || "";
-        statusEl.textContent = paused
-          ? `已暂停（${paused} 起不再自动续费）`
-          : "续费中 · 将按当前阶段自动生成账单";
-        statusEl.classList.toggle("paused", !!paused);
+        statusHint.textContent = state.active
+          ? "生效中 · 将按周期自动生成账单"
+          : "已暂停 · 不自动生成，历史账单保留";
+        statusHint.classList.toggle("paused", !state.active);
       }
+      toggle.onchange = () => {
+        state.active = toggle.checked;
+        updateStatus();
+      };
 
-      billFormRow(form, "开始时间", (ctrl) => {
+      billFormRow(form, "开始日期", (ctrl) => {
         startDateField = mountDateField(ctrl, {
           value: subscriptionDateValue(sub, "startDate") || billingDateValue(sub),
           onChange: (v) => { if (v) applySubscriptionStartDate(sub, v); },
         });
       });
 
-      billFormRow(form, "暂停时间", (ctrl) => {
-        pausedDateField = mountDateField(ctrl, {
-          value: subscriptionDateValue(sub, "pausedAt"),
-          optional: true,
-          onChange: () => updateStatus(),
-        });
-      });
-
       hintEl = form.createDiv({
         cls: "plg-muted plg-bill-form-hint",
-        text: "入账分类决定账单在总账本中的位置（默认软件续费，可改）。开始时间决定扣费日；暂停时间留空表示续费中。金额/周期变更将自动保存为新阶段。",
+        text: "入账一级、入账二级决定账单在总账本中的位置（默认软件续费，可改）。开始日期决定账单日。关掉状态即从今天暂停，打开则继续当前阶段。金额或周期变更会另存为新阶段。",
       });
 
       updateStatus();
@@ -1726,6 +1749,21 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
       refreshCats();
 
       const btnRow = body.createDiv({ cls: "plg-modal-actions" });
+      if (!isNewSub) {
+        btnRow.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = () => {
+          confirmPlgAction({
+            title: "删除订阅规则",
+            message: "确定删除这条订阅规则吗？已入账的历史账单不会被删除。",
+            confirmText: "删除",
+            danger: true,
+            onConfirm: async () => {
+              await plugin.store.deleteSubscription(sub.id);
+              onSaved?.();
+              close();
+            },
+          });
+        };
+      }
       btnRow.createEl("button", { text: "取消", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = close;
       btnRow.createEl("button", { text: "保存", cls: "mod-cta", attr: { type: "button" } }).onclick = async () => {
         const name = identityEditor.nameInput.value.trim();
@@ -1733,8 +1771,7 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
         if (!name) return new Notice("请填写名称");
         if (!amount) return new Notice("请填写金额");
         const startDate = startDateField.getValue();
-        if (!startDate) return new Notice("请选择开始时间");
-        const pausedAt = pausedDateField.getValue() || "";
+        if (!startDate) return new Notice("请选择开始日期");
         if (state.cycle === "custom" && !(parseInt(intervalInput.value, 10) > 0)) {
           return new Notice("请填写自定义间隔天数");
         }
@@ -1765,23 +1802,31 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
           sub.phases = [{
             id: uid(),
             ...formData,
-            endDate: pausedAt,
+            endDate: state.active ? "" : dateKey(new Date()),
           }];
           syncSubscriptionFromPhase(sub, sub.phases[0]);
           sub.source = "manual";
-          if (!pausedAt) sub.userActivated = true;
+          sub.active = state.active;
+          sub.pausedAt = state.active ? "" : dateKey(new Date());
+          if (state.active) sub.userActivated = true;
         } else if (newPhaseMode || subscriptionPhaseFormChanged(activePhase, formData)) {
           startSubscriptionPhase(sub, formData);
-          if (pausedAt) closeSubscriptionPhase(sub, pausedAt);
-          sub.userActivated = true;
+          if (!state.active) closeSubscriptionPhase(sub, dateKey(new Date()));
+          else sub.userActivated = true;
         } else {
           const phase = getActiveSubscriptionPhase(sub);
           if (phase) {
             Object.assign(phase, formData);
-            phase.endDate = pausedAt;
             syncSubscriptionFromPhase(sub, phase);
           }
-          if (!pausedAt) sub.userActivated = true;
+          if (state.active) {
+            sub.active = true;
+            sub.pausedAt = "";
+            if (phase) phase.endDate = "";
+            sub.userActivated = true;
+          } else {
+            closeSubscriptionPhase(sub, sub.pausedAt || dateKey(new Date()));
+          }
         }
 
         sub.nextDate = computeInitialNextDate(sub, new Date());
@@ -1955,6 +2000,9 @@ function openPlgSettings(app, plugin, onRefresh, focusOpts = null) {
 
 function renderPendingDuesPanel(parent, plugin, opts = {}) {
   const dues = collectPendingDues(plugin.store.data);
+  const listOnly = !!opts.listOnly;
+  const wantOpen = !!plugin.settings.uiState?.pendingDuesExpanded;
+  if (listOnly && (!dues.length || !wantOpen)) return null;
   if (!dues.length) {
     if (!opts.showEmpty) return null;
     parent.createDiv({
@@ -1973,43 +2021,46 @@ function renderPendingDuesPanel(parent, plugin, opts = {}) {
   const card = parent.createDiv({
     cls: "plg-pending-dues-card"
       + (opts.compact ? " compact" : "")
+      + (listOnly ? " list-only" : "")
       + (opts.variant === "mobile-budget" ? " mobile-budget-slot" : "")
-      + (collapsible ? " collapsible" : "")
-      + (expanded ? " open" : ""),
+      + (collapsible && !listOnly ? " collapsible" : "")
+      + (expanded || listOnly ? " open" : ""),
   });
-  const head = card.createDiv({
-    cls: "plg-pending-dues-head" + (collapsible ? " clickable" : ""),
-  });
-  if (collapsible) {
-    head.setAttr("role", "button");
-    head.setAttr("tabindex", "0");
-    head.setAttr("aria-expanded", expanded ? "true" : "false");
-  }
-  const titleRow = head.createDiv({ cls: "plg-pending-dues-title-row" });
-  titleRow.createSpan({
-    cls: "plg-pending-dues-title",
-    text: overdueN
-      ? `本月待入账 ${dues.length} 笔 · ${overdueN} 笔已到期`
-      : `本月待入账 ${dues.length} 笔`,
-  });
-  head.createDiv({ cls: "plg-pending-dues-total", text: fmtMoney(total) });
-  const toggle = () => {
-    if (!collapsible) return;
-    plugin.settings.uiState = plugin.settings.uiState || {};
-    const next = !expanded;
-    plugin.settings.uiState.pendingDuesExpanded = next;
-    if (!next) plugin.settings.uiState.pendingDuesShowAll = false;
-    plugin.saveSettings();
-    opts.onRefresh?.();
-  };
-  if (collapsible) {
-    head.addEventListener("click", toggle);
-    head.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        toggle();
-      }
+  if (!listOnly) {
+    const head = card.createDiv({
+      cls: "plg-pending-dues-head" + (collapsible ? " clickable" : ""),
     });
+    if (collapsible) {
+      head.setAttr("role", "button");
+      head.setAttr("tabindex", "0");
+      head.setAttr("aria-expanded", expanded ? "true" : "false");
+    }
+    const titleRow = head.createDiv({ cls: "plg-pending-dues-title-row" });
+    titleRow.createSpan({
+      cls: "plg-pending-dues-title",
+      text: overdueN
+        ? `本月待入账 ${dues.length} 笔 · ${overdueN} 笔已到期`
+        : `本月待入账 ${dues.length} 笔`,
+    });
+    head.createDiv({ cls: "plg-pending-dues-total", text: fmtMoney(total) });
+    const toggle = () => {
+      if (!collapsible) return;
+      plugin.settings.uiState = plugin.settings.uiState || {};
+      const next = !expanded;
+      plugin.settings.uiState.pendingDuesExpanded = next;
+      if (!next) plugin.settings.uiState.pendingDuesShowAll = false;
+      plugin.saveSettings();
+      opts.onRefresh?.();
+    };
+    if (collapsible) {
+      head.addEventListener("click", toggle);
+      head.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    }
   }
   const list = (opts.variant === "mobile-budget" && opts.listHost)
     ? opts.listHost.createDiv({ cls: "plg-pending-dues-list" + (collapsible && !expanded ? " hidden" : "") })
@@ -2053,10 +2104,26 @@ function renderPendingDuesPanel(parent, plugin, opts = {}) {
         attr: { type: "button" },
       }).onclick = (e) => {
         e.stopPropagation();
-        plugin.openDashboardSettings({
-          section: d.kind === "recurring" ? "recurring" : "subscription",
-          id: d.id,
-        });
+        const data = plugin.store.data;
+        const refresh = () => {
+          plugin.refreshView?.();
+          opts.onRefresh?.();
+        };
+        if (d.kind === "recurring") {
+          const item = (data.recurring || []).find((row) => row.id === d.id);
+          if (!item) {
+            new Notice("找不到这条周期规则");
+            return;
+          }
+          openRecurringPhaseHistory(plugin.app, plugin, { ...item }, refresh);
+          return;
+        }
+        const item = (data.subscriptions || []).find((row) => row.id === d.id);
+        if (!item) {
+          new Notice("找不到这条订阅规则");
+          return;
+        }
+        openSubscriptionPhaseHistory(plugin.app, plugin, { ...item }, refresh);
       };
     }
   });
@@ -2542,7 +2609,7 @@ function renderPlgRulesPanel(panel, plugin, onRefresh, focusOpts) {
     plugin,
     "subscription",
     "订阅服务",
-    "续费周期、支出统计与服务列表。",
+    "按周期自动生成账单，可查看阶段和支出。",
     (body) => {
       body.addClass("plg-settings-rich-block");
       renderSettingsSubscriptions(body, plugin, focusOpts);
@@ -2556,7 +2623,7 @@ function renderPlgRulesPanel(panel, plugin, onRefresh, focusOpts) {
     plugin,
     "recurring",
     "周期 / 分期",
-    "固定周期自动记账规则。",
+    "按周期自动生成账单。",
     (body) => {
       body.addClass("plg-settings-rich-block");
       renderSettingsRecurring(body, plugin, focusOpts);
@@ -3032,7 +3099,7 @@ function renderSettingsRecurring(container, plugin, focusOpts = null) {
         popEmpty: "暂无周期支出",
       },
       {
-        label: "生效规则",
+        label: "生效中",
         val: String(activeItems.length),
         cls: "purple",
         icon: "🔄",
@@ -3105,9 +3172,7 @@ function renderSettingsRecurring(container, plugin, focusOpts = null) {
       });
       textCol.createDiv({
         cls: "plg-sub-card-stats",
-        text: isActive
-          ? `${phaseHint}开始 ${stats.start} · 已记 ${stats.periods} 期 · ${fmtMoney(stats.amount)}`
-          : `${phaseHint}开始 ${stats.start} · ${stats.periods} 笔 · 累计 ${fmtMoney(stats.amount)}`,
+        text: `${phaseHint}开始 ${stats.start} · ${stats.periods} 笔 · 合计 ${fmtMoney(stats.amount)}`,
       });
 
       const side = top.createDiv({ cls: "plg-sub-card-side" });
@@ -3125,64 +3190,10 @@ function renderSettingsRecurring(container, plugin, focusOpts = null) {
         openRecurringPhaseHistory(plugin.app, plugin, item, () => renderAll());
       };
 
-      card.onclick = (e) => {
-        if (e.target.closest("button, .plg-sub-card-actions, .plg-sub-card-side")) return;
+      card.onclick = () => {
         openRecurringPhaseHistory(plugin.app, plugin, item, () => renderAll());
       };
 
-      const actions = card.createDiv({ cls: "plg-recurring-actions plg-sub-card-actions" });
-      actions.createEl("button", {
-        text: "记录",
-        cls: "plg-btn-ghost",
-        attr: { type: "button" },
-      }).onclick = (e) => {
-        e.stopPropagation();
-        openRecurringPhaseHistory(plugin.app, plugin, item, () => renderAll());
-      };
-      actions.createEl("button", { text: "生成", cls: "plg-btn-primary", attr: { type: "button" } }).onclick = async (e) => {
-        e.stopPropagation();
-        await plugin.store.generateRecurring(item.id);
-        new Notice("已生成本期账单");
-        plugin.refreshView();
-        renderAll();
-      };
-      actions.createEl("button", {
-        text: isActive ? "暂停" : "开启新阶段",
-        cls: isActive ? "plg-btn-ghost" : "plg-btn-primary",
-        attr: {
-          type: "button",
-          title: isActive
-            ? "暂停自动生成，当前阶段保留在记账记录中"
-            : "从今天起新建一个续费阶段（金额、周期可在此设置）",
-        },
-      }).onclick = async (e) => {
-        e.stopPropagation();
-        if (isActive) {
-          closeRecurringPhase(item, dateKey(new Date()));
-          await plugin.store.saveRecurring(item);
-          plugin.refreshView?.();
-          renderAll();
-        } else {
-          openStartNewRecurringPhase(plugin.app, plugin, item, () => renderAll());
-        }
-      };
-      actions.createEl("button", { text: "编辑", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        openRecurringBill(plugin.app, plugin, { ...item }, () => renderAll());
-      };
-      actions.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        confirmPlgAction({
-          title: "删除周期规则",
-          message: "确定删除这条周期记账规则吗？已入账的历史账单不会被删除。",
-          confirmText: "删除",
-          danger: true,
-          onConfirm: async () => {
-            await plugin.store.deleteRecurring(item.id);
-            renderAll();
-          },
-        });
-      };
     });
   };
 
@@ -3605,12 +3616,12 @@ function getSubscriptionRenewalApi(item) {
     kind: "subscription",
     item,
     displayName: item.name || "订阅",
-    phaseTitle: "续费阶段",
-    recordLabel: "续费记录",
+    phaseTitle: "阶段",
+    recordLabel: "账单",
     supplementTitle: `补录 · ${item.name}`,
     linkTitle: `${item.name} · 关联已有账单`,
-    linkHint: "选择总账本中尚未计入续费阶段的账单，关联后将出现在续费记录里。",
-    emptyText: "暂无续费记录",
+    linkHint: "选择总账本中尚未计入阶段的账单，关联后会出现在这里。",
+    emptyText: "暂无账单",
     getRecords: (txs) => txsForSubscriptionRenewalRecords(item, txs),
     getDayMap: (txs) => subscriptionRenewalDayMap(item, txs),
     buildTx: (d, amt, ledger) => buildSubscriptionRenewalTx(item, d, amt, ledger),
@@ -3632,12 +3643,12 @@ function getSubscriptionRenewalApi(item) {
       tags: [...new Set([...(t.tags || []), "订阅"])],
     }),
     findLinkable: (txs) => findLinkableSubscriptionCandidates(item, txs),
-    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔续费记录？此操作不可恢复。`,
-    deleteNotice: (periods) => `已删除 ${periods} 笔续费记录`,
+    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔账单？此操作不可恢复。`,
+    deleteNotice: (periods) => `已删除 ${periods} 笔账单`,
     supplementDoneMsg: (added, skipped) => (
       skipped > 0
-        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有记录`
-        : `已补录 ${added} 笔续费账单`
+        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有账单`
+        : `已补录 ${added} 笔账单`
     ),
   };
 }
@@ -3648,12 +3659,12 @@ function getRecurringRenewalApi(item) {
     kind: "recurring",
     item,
     displayName: title,
-    phaseTitle: "记账阶段",
-    recordLabel: "记录",
+    phaseTitle: "阶段",
+    recordLabel: "账单",
     supplementTitle: `补录 · ${title}`,
     linkTitle: `${title} · 关联已有账单`,
-    linkHint: "选择总账本中尚未计入记账阶段的账单，关联后将出现在记账记录里。",
-    emptyText: "暂无记账记录",
+    linkHint: "选择总账本中尚未计入阶段的账单，关联后会出现在这里。",
+    emptyText: "暂无账单",
     getRecords: (txs) => txsForRecurringRenewalRecords(item, txs),
     getDayMap: (txs) => recurringRenewalDayMap(item, txs),
     buildTx: (d, amt, ledger) => buildRecurringRenewalTx(item, d, amt, ledger),
@@ -3676,12 +3687,12 @@ function getRecurringRenewalApi(item) {
       tags: [...new Set([...(t.tags || []), "周期"])],
     }),
     findLinkable: (txs) => findLinkableRecurringCandidates(item, txs),
-    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔记账记录？此操作不可恢复。`,
-    deleteNotice: (periods) => `已删除 ${periods} 笔记账记录`,
+    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔账单？此操作不可恢复。`,
+    deleteNotice: (periods) => `已删除 ${periods} 笔账单`,
     supplementDoneMsg: (added, skipped) => (
       skipped > 0
-        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有记录`
-        : `已补录 ${added} 笔周期账单`
+        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有账单`
+        : `已补录 ${added} 笔账单`
     ),
   };
 }
@@ -3696,7 +3707,7 @@ async function applyRenewalBatchSupplement(plugin, api, dates, amount) {
       added: 0,
       skipped,
       message: skipped
-        ? `所选扣费日均已有记录（${skipped} 笔），无需补录`
+        ? `所选账单日均已有账单（${skipped} 笔），无需补录`
         : "没有需要补录的账单",
     };
   }
@@ -3722,7 +3733,7 @@ async function saveRenewalPhaseEdit(plugin, api, phase, start, end, amount, bill
   const item = api.item;
   const cycleItem = billingItem || resolveBillingItemForPhase(item, phase.txs || []);
   const targetDates = computeSubscriptionPeriodDates(cycleItem, start, end);
-  if (!targetDates.length) return { error: "该区间内没有符合周期的扣费日" };
+  if (!targetDates.length) return { error: "该区间内没有符合周期的账单日" };
 
   const targetSet = new Set(targetDates);
   const phaseTxs = phase.txs || [];
@@ -3791,7 +3802,7 @@ function openSupplementRenewalBill(app, plugin, api, onSaved) {
   const allTxs = plugin.store.data.transactions || [];
   const defaultStart = api.defaultStart(allTxs);
   const defaultEnd = dateKey(new Date());
-  const cycleLabel = api.kind === "recurring" ? "周期" : "订阅周期";
+  const cycleLabel = "周期";
 
   openPlgOverlay({
     title: api.supplementTitle,
@@ -3830,7 +3841,7 @@ function openSupplementRenewalBill(app, plugin, api, onSaved) {
           return new Notice("请填写自定义间隔天数");
         }
         const dates = computeSubscriptionPeriodDates(fields.getBillingItem(), start, end);
-        if (!dates.length) return new Notice(`该区间内没有符合${cycleLabel}的扣费日`);
+        if (!dates.length) return new Notice("该区间内没有符合周期的账单日");
 
         confirmBtn.disabled = true;
         confirmBtn.textContent = "处理中…";
@@ -3905,7 +3916,7 @@ function openStartNewRenewalPhase(app, plugin, api, onSaved) {
   else normalizeSingleRecurringPhases(item);
 
   const today = dateKey(new Date());
-  const cycleLabel = liveApi.kind === "recurring" ? "周期" : "订阅周期";
+  const cycleLabel = "周期";
   const presetAmount = item.amount || liveApi.defaultAmount() || "";
   const presetCycle = item.cycle || "monthly";
 
@@ -3950,7 +3961,7 @@ function openStartNewRenewalPhase(app, plugin, api, onSaved) {
         const billingItem = fields.getBillingItem();
         if (end) {
           const dates = computeSubscriptionPeriodDates(billingItem, start, end);
-          if (!dates.length) return new Notice(`该区间内没有符合${cycleLabel}的扣费日`);
+          if (!dates.length) return new Notice("该区间内没有符合周期的账单日");
         }
 
         confirmBtn.disabled = true;
@@ -4120,7 +4131,7 @@ function finalizeSubscriptionPhase(txs, unitAmount) {
 
 function openEditRenewalPhase(app, plugin, api, phase, phaseIndex, onSaved) {
   const item = api.item;
-  const cycleLabel = api.kind === "recurring" ? "周期" : "订阅周期";
+  const cycleLabel = "周期";
   openPlgOverlay({
     title: `修改 · 阶段 ${phaseIndex + 1}`,
     cls: "plg-recurring-overlay plg-subscription-overlay",
@@ -4202,6 +4213,19 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
       const summaryEl = header.createDiv({ cls: "plg-sub-phase-summary" });
       const headerActions = header.createDiv({ cls: "plg-sub-phase-header-actions" });
       headerActions.createEl("button", {
+        text: "编辑",
+        cls: "plg-btn-ghost",
+        attr: { type: "button", title: "改名称、金额、周期，或暂停" },
+      }).onclick = () => {
+        const live = refreshRenewalApi(plugin, api);
+        const done = () => {
+          refreshList();
+          onOuterRefresh?.();
+        };
+        if (live.kind === "subscription") openSubscriptionBill(app, plugin, { ...live.item }, null, done);
+        else openRecurringBill(app, plugin, { ...live.item }, done);
+      };
+      headerActions.createEl("button", {
         text: "补录",
         cls: "plg-btn-ghost",
         attr: { type: "button", title: "补录过往账单" },
@@ -4214,7 +4238,7 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
       headerActions.createEl("button", {
         text: "开启新阶段",
         cls: "plg-btn-primary",
-        attr: { type: "button", title: "从今天起新建续费阶段" },
+        attr: { type: "button", title: "从今天起开启新阶段" },
       }).onclick = () => {
         openStartNewRenewalPhase(app, plugin, api, () => {
           refreshList();
@@ -4246,15 +4270,22 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
           summaryEl.addClass("hidden");
           listEl.addClass("hidden");
           emptyEl.removeClass("hidden");
+          emptyEl.removeClass("plg-is-hidden");
           return;
         }
         summaryEl.removeClass("hidden");
         listEl.removeClass("hidden");
         emptyEl.addClass("hidden");
+        emptyEl.addClass("plg-is-hidden");
         const totalAmt = phases.reduce((s, p) => s + p.amount, 0);
         const totalPeriods = phases.reduce((s, p) => s + p.periods, 0);
-        summaryEl.createSpan({ text: `共 ${phases.length} 个阶段 · ${totalPeriods} 笔 · 合计 ` });
-        summaryEl.createSpan({ cls: "plg-sub-phase-summary-amt", text: fmtMoney(totalAmt) });
+        summaryEl.createDiv({
+          cls: "plg-sub-phase-summary-line",
+          text: `共 ${phases.length} 个阶段 · ${totalPeriods} 笔`,
+        });
+        const totalLine = summaryEl.createDiv({ cls: "plg-sub-phase-summary-total" });
+        totalLine.createSpan({ text: "合计 " });
+        totalLine.createSpan({ cls: "plg-sub-phase-summary-amt", text: fmtMoney(totalAmt) });
 
         phases.forEach((phase, idx) => {
           const block = listEl.createDiv({ cls: "plg-sub-phase-block" });
@@ -4265,7 +4296,7 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
           const range = phase.start === phase.end ? phase.start : `${phase.start} — ${phase.end}`;
           headMain.createSpan({ cls: "plg-sub-phase-range", text: range });
           const stats = bodyMain.createDiv({ cls: "plg-sub-phase-stats" });
-          stats.createSpan({ cls: "plg-sub-phase-stat-unit", text: `单价 ${fmtMoney(phase.unitAmount)}` });
+          stats.createSpan({ cls: "plg-sub-phase-stat-unit", text: `每期 ${fmtMoney(phase.unitAmount)}` });
           stats.createSpan({ cls: "plg-sub-phase-stat-sep", text: "·" });
           if (phase.cycleLabel) {
             stats.createSpan({ cls: "plg-sub-phase-stat-cycle", text: phase.cycleLabel });
@@ -4536,7 +4567,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
         popEmpty: "暂无订阅支出",
       },
       {
-        label: "自动续费",
+        label: "生效中",
         val: String(activeSubs.length),
         cls: "purple",
         icon: "🔄",
@@ -4551,7 +4582,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
             return {
               name: s.name,
               amtText: fmtMoney(st.amount),
-              sub: "已暂停 · 不计入自动续费",
+              sub: "已暂停 · 不自动生成",
             };
           }),
         ],
@@ -4600,7 +4631,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
       nameRow.createSpan({ cls: "plg-sub-card-name", text: item.name });
       nameRow.createSpan({
         cls: "plg-sub-card-badge" + (renewing ? " is-active" : " is-paused"),
-        text: renewing ? "续费中" : "已暂停",
+        text: renewing ? "生效中" : "已暂停",
       });
       textCol.createDiv({
         cls: "plg-sub-card-meta plg-muted",
@@ -4609,21 +4640,19 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
       const statsParts = [];
       const fullStats = subscriptionItemStats(item, allTxs);
       if (fullStats.periods > stats.periods) {
-        statsParts.push(`含 ${fullStats.periods - stats.periods} 笔未计入续费记录`);
+        statsParts.push(`含 ${fullStats.periods - stats.periods} 笔未计入阶段`);
       }
       const statsHint = statsParts.length ? ` · ${statsParts.join(" · ")}` : "";
       textCol.createDiv({
         cls: "plg-sub-card-stats",
-        text: renewing
-          ? `开始 ${stats.start} · 已扣 ${stats.periods} 期 · ${fmtMoney(stats.amount)}${statsHint}`
-          : `开始 ${stats.start} · ${stats.periods} 笔 · 累计 ${fmtMoney(stats.amount)}${statsHint}`,
+        text: `开始 ${stats.start} · ${stats.periods} 笔 · 合计 ${fmtMoney(stats.amount)}${statsHint}`,
       });
 
       const side = top.createDiv({ cls: "plg-sub-card-side" });
       if (renewing) {
         side.createDiv({ cls: "plg-sub-card-next", text: `下一笔 ${item.nextDate || "—"}` });
       } else {
-        const pauseHint = item.pausedAt ? `已于 ${item.pausedAt} 暂停` : "已暂停 · 不自动续费";
+        const pauseHint = item.pausedAt ? `已于 ${item.pausedAt} 暂停` : "已暂停 · 不自动生成";
         side.createDiv({
           cls: "plg-sub-card-next paused",
           text: stats.amount > 0 ? `累计 ${fmtMoney(stats.amount)}` : "暂无支出",
@@ -4635,51 +4664,8 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
         openSubscriptionPhaseHistory(plugin.app, plugin, item, () => renderAll());
       };
 
-      card.onclick = (e) => {
-        if (e.target.closest("button, .plg-sub-card-actions, .plg-sub-card-side")) return;
-        openAllHistory();
-      };
-
-      const actions = card.createDiv({ cls: "plg-sub-card-actions" });
-      actions.createEl("button", {
-        text: "续费记录",
-        cls: "plg-btn-ghost",
-        attr: { type: "button" },
-      }).onclick = (e) => {
-        e.stopPropagation();
+      card.onclick = () => {
         openSubscriptionPhaseHistory(plugin.app, plugin, item, () => renderAll());
-      };
-      actions.createEl("button", { text: "编辑", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        openSubscriptionBill(plugin.app, plugin, { ...item }, null, () => renderAll());
-      };
-      actions.createEl("button", {
-        text: renewing ? "暂停" : "开启新阶段",
-        cls: renewing ? "plg-btn-ghost" : "plg-btn-primary",
-        attr: { type: "button" },
-      }).onclick = async (e) => {
-        e.stopPropagation();
-        if (renewing) {
-          closeSubscriptionPhase(item, dateKey(new Date()));
-          await plugin.store.saveSubscription(item);
-          plugin.refreshView?.();
-          renderAll();
-        } else {
-          openStartNewSubscriptionPhase(plugin.app, plugin, item, () => renderAll());
-        }
-      };
-      actions.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        confirmPlgAction({
-          title: "删除订阅规则",
-          message: "确定删除这条订阅规则吗？已入账的历史账单不会被删除。",
-          confirmText: "删除",
-          danger: true,
-          onConfirm: async () => {
-            await plugin.store.deleteSubscription(item.id);
-            renderAll();
-          },
-        });
       };
     });
   };

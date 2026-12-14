@@ -95,11 +95,39 @@ function getPlgApp() {
   }
 }
 
-/** 设置窗或其它 Obsidian 模态已打开时，必须走原生 Modal 才能压在上面 */
+/** 设置窗真正铺在屏幕上时才借用系统弹层。关过设置后 activeTab 还会留着，不能拿它判断。 */
 function shouldUseObsidianModalHost() {
-  const a = getPlgApp();
-  if (a && typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen(a)) return true;
-  return !!pickFrontModalContainer();
+  return typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen();
+}
+
+function overlayViewportRoot() {
+  return document.body || document.documentElement;
+}
+
+function presentOverlay(overlay) {
+  if (!overlay) return;
+  const root = document.body || document.documentElement;
+  if (overlay.parentElement !== root) {
+    try { root.appendChild(overlay); } catch (_) { /* ignore */ }
+  }
+  try { overlay.removeAttribute("popover"); } catch (_) { /* ignore */ }
+  try { overlay.classList.add("plg-overlay-viewport"); } catch (_) { /* ignore */ }
+  // 原生 dialog 进最上层，盖住编辑区和右侧账本。挂在 body 上，主题色才继承得到。
+  try {
+    if (typeof overlay.showModal === "function" && !overlay.open) overlay.showModal();
+  } catch (_) { /* 旧环境继续用 fixed */ }
+}
+
+function dismissOverlay(overlay) {
+  if (!overlay) return;
+  try {
+    if (overlay.open && typeof overlay.close === "function") overlay.close();
+  } catch (_) { /* ignore */ }
+  try {
+    if (typeof overlay.hidePopover === "function" && overlay.matches(":popover-open")) {
+      overlay.hidePopover();
+    }
+  } catch (_) { /* ignore */ }
 }
 
 function getOverlayHost(stack = false) {
@@ -108,9 +136,11 @@ function getOverlayHost(stack = false) {
     const top = tops[tops.length - 1];
     if (top?.parentElement) return top.parentElement;
   }
-  const body = document.body;
-  if (body && (body.clientHeight > 0 || body.clientWidth > 0)) return body;
-  return document.documentElement;
+  return overlayViewportRoot();
+}
+
+function pinOverlayToViewport(overlay) {
+  presentOverlay(overlay);
 }
 
 function readOverlayZ(el) {
@@ -245,8 +275,9 @@ function createMobileModalShell(body, modalCls = "plg-modal") {
 }
 
 function attachOverlayPanelDrag(overlay, panel, head) {
-  if (typeof window === "undefined" || isMobileCaptureUi()) return;
+  if (typeof window === "undefined" || isMobileCaptureUi()) return () => {};
   head.addClass("plg-overlay-draggable-head");
+  let armed = false;
   let dragging = false;
   let startX = 0;
   let startY = 0;
@@ -256,30 +287,30 @@ function attachOverlayPanelDrag(overlay, panel, head) {
   const onDown = (e) => {
     if (e.button != null && e.button !== 0) return;
     if (e.target.closest(".plg-overlay-close, button, input, select, textarea, a, label")) return;
-    dragging = true;
+    armed = true;
+    dragging = false;
     const rect = panel.getBoundingClientRect();
-    panel.addClass("plg-overlay-panel-floating");
-    applyCssProps(panel, {
-      "--plg-drag-left": `${rect.left}px`,
-      "--plg-drag-top": `${rect.top}px`,
-    });
     startX = e.clientX;
     startY = e.clientY;
     startLeft = rect.left;
     startTop = rect.top;
-    head.addClass("dragging");
-    e.preventDefault();
   };
 
   const onMove = (e) => {
-    if (!dragging) return;
+    if (!armed || !overlay.isConnected) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
+    if (!dragging) {
+      if (Math.abs(dx) + Math.abs(dy) < 6) return;
+      dragging = true;
+      panel.addClass("plg-overlay-panel-floating");
+      head.addClass("dragging");
+    }
+    const rect = panel.getBoundingClientRect();
+    const w = rect.width || panel.offsetWidth || 420;
+    const h = rect.height || panel.offsetHeight || 320;
     const maxW = window.innerWidth;
     const maxH = window.innerHeight;
-    const rect = panel.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
     const left = Math.min(Math.max(8, startLeft + dx), Math.max(8, maxW - w - 8));
     const top = Math.min(Math.max(8, startTop + dy), Math.max(8, maxH - h - 8));
     applyCssProps(panel, {
@@ -289,6 +320,7 @@ function attachOverlayPanelDrag(overlay, panel, head) {
   };
 
   const onUp = () => {
+    armed = false;
     dragging = false;
     head.removeClass("dragging");
   };
@@ -296,6 +328,13 @@ function attachOverlayPanelDrag(overlay, panel, head) {
   head.addEventListener("mousedown", onDown);
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
+  return () => {
+    armed = false;
+    dragging = false;
+    head.removeEventListener("mousedown", onDown);
+    window.removeEventListener("mousemove", onMove);
+    window.removeEventListener("mouseup", onUp);
+  };
 }
 
 function applyPlgOverlayZ(overlay, z) {
@@ -316,18 +355,17 @@ function openPlgOverlay(opts) {
     closePlgOverlayModals();
   }
 
-  // 木木夕等：设置窗打开时必须用 Obsidian Modal 才能压在设置上面
-  if (shouldUseObsidianModalHost()) {
+  const isCapture = String(cls).includes("plg-capture-overlay");
+  // 记一笔始终铺在整个窗口上。只有设置窗正开着时，其它面板才借用系统弹层。
+  if (!isCapture && shouldUseObsidianModalHost()) {
     const closer = openPlgOverlayViaObsidianModal(opts);
     if (closer) return closer;
   }
 
-  const host = getOverlayHost(stack);
-  const overlay = host.createDiv({ cls: "plg-overlay" });
-  addClasses(overlay, "lifeos-overlay");
-  try { host.appendChild(overlay); } catch (_) { /* already attached */ }
+  const overlay = document.createElement("dialog");
+  addClasses(overlay, "plg-overlay", "lifeos-overlay");
+  presentOverlay(overlay);
 
-  const isCapture = String(cls).includes("plg-capture-overlay");
   const depth = document.querySelectorAll(".lifeos-overlay, .plg-overlay").length;
   const floorZ = isCapture ? 1000050 : 1000000;
   const tierBoost = Math.max(0, Number(tier) || 0) * 100;
@@ -346,12 +384,21 @@ function openPlgOverlay(opts) {
   const body = panel.createDiv({ cls: "plg-overlay-body" });
   addClasses(body, "lifeos-overlay-body");
   const releaseMobileFit = bindMobileOverlayViewport(overlay, panel, cls);
+  const releaseDrag = attachOverlayPanelDrag(overlay, panel, head);
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
+    releaseDrag?.();
     releaseMobileFit?.();
+    dismissOverlay(overlay);
     overlay.remove();
   };
+  overlay.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
   head.querySelector(".plg-overlay-close").onclick = close;
-  attachOverlayPanelDrag(overlay, panel, head);
   overlay.addEventListener("click", (e) => {
     if (e.target !== overlay) return;
     if (overlay._plgIgnoreBackdropUntil && Date.now() < overlay._plgIgnoreBackdropUntil) return;
@@ -360,7 +407,7 @@ function openPlgOverlay(opts) {
   panel.addEventListener("click", (e) => e.stopPropagation());
   window.requestAnimationFrame(() => {
     try {
-      if (overlay.parentElement) overlay.parentElement.appendChild(overlay);
+      presentOverlay(overlay);
       const z2 = Math.max(z, getPlgFrontOverlayZ() + 50);
       if (z2 > readOverlayZ(overlay)) applyPlgOverlayZ(overlay, z2);
     } catch (_) { /* ignore */ }
@@ -1267,15 +1314,15 @@ function openEditTransaction(app, plugin, tx, onSaved, onDeleted, opts = {}) {
         syncSettleVisible();
       };
       const settleRow = divCls(formHost, "plg-bill-form-row plg-edit-settle-row");
-      settleRow.createSpan({ cls: "plg-bill-form-label", text: "到账" });
+      settleRow.createSpan({ cls: "plg-bill-form-label", text: "报销" });
       const settleCtrl = divCls(settleRow, "plg-bill-form-control plg-link-inline-control");
       fields.settleAmt = settleCtrl.createEl("input", {
         type: "number",
         cls: "plg-input-num",
-        attr: { step: "0.01", min: "0", inputmode: "decimal", placeholder: "到账金额" },
+        attr: { step: "0.01", min: "0", inputmode: "decimal", placeholder: "报销金额" },
       });
       const settleBtn = settleCtrl.createEl("button", {
-        text: "记到账",
+        text: "确认已报销",
         cls: "plg-btn-primary",
         attr: { type: "button" },
       });
@@ -1295,8 +1342,8 @@ function openEditTransaction(app, plugin, tx, onSaved, onDeleted, opts = {}) {
         e.preventDefault();
         e.stopPropagation();
         const ok = await plugin.store.settleReimbursement(editTx.id, Number(fields.settleAmt.value));
-        if (!ok) return new Notice("到账金额无效，或这笔已经报完");
-        new Notice("已另记一笔报销到账");
+        if (!ok) return new Notice("金额无效，或这笔已经报完");
+        new Notice(ok.left > 0 ? `已确认报销，还剩 ${fmtMoney(ok.left)}` : "已确认报销");
         onSaved?.();
         close();
       };

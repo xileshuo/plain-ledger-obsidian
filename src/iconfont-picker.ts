@@ -1,4 +1,4 @@
-// ─── iconfont.cn 图标搜索与选择 ───────────────────────────────────────────────
+// ─── igoutu（Icons8）彩色图标搜索与选择 ───────────────────────────────────────
 
 function svgHtmlToDataUrl(svgHtml) {
   const svg = normalizeIconfontSvg(svgHtml);
@@ -90,32 +90,53 @@ function rasterizeSvgToPngDataUrl(svg) {
   });
 }
 
-async function searchIconfontIcons(query, page = 1, pageSize = 24) {
+function igoutuPngUrl(id, size) {
+  return `https://img.icons8.com/?size=${size}&id=${encodeURIComponent(id)}&format=png`;
+}
+
+function bytesToDataUrl(bytes, mime) {
+  let binary = "";
+  const chunk = 0x4000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+async function searchIgoutuIcons(query, page = 1, pageSize = 24) {
   const q = String(query || "").trim();
   if (!q) return { icons: [], total: 0 };
   if (typeof requestUrl !== "function") throw new Error("当前环境不支持网络请求");
-  const body = new URLSearchParams({
-    q,
-    page: String(page),
-    pageSize: String(Math.min(pageSize, 54)),
-    sortType: "updated_at",
-    t: String(Date.now()),
+  const amount = Math.min(Math.max(pageSize, 1), 24);
+  const offset = Math.max(0, (page - 1) * amount);
+  const url = "https://search.icons8.com/api/iconsets/v5/search?" + new URLSearchParams({
+    term: q,
+    amount: String(amount),
+    offset: String(offset),
+    platform: "color",
+    language: "zh",
+    authors: "icons8",
   }).toString();
-  const res = await requestUrl({
-    url: "https://www.iconfont.cn/api/icon/search.json",
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-      Referer: `https://www.iconfont.cn/search/index?q=${encodeURIComponent(q)}`,
-    },
-    body,
-  });
+  const res = await requestUrl({ url, method: "GET", throw: false });
+  if (res.status < 200 || res.status >= 300) throw new Error("igoutu 搜索失败");
   const json = res.json;
-  if (!json || json.code !== 200) {
-    throw new Error(json?.message || "iconfont 搜索失败");
+  if (!json || json.success === false) throw new Error("igoutu 搜索失败");
+  const icons = (json.icons || []).filter((icon) => icon && icon.id && icon.isColor !== false);
+  const total = Number(json.parameters?.countAll) || icons.length;
+  return { icons, total };
+}
+
+async function igoutuIconToDataUrl(id) {
+  const res = await requestUrl({
+    url: igoutuPngUrl(id, 128),
+    method: "GET",
+    throw: false,
+  });
+  const bytes = res.arrayBuffer ? new Uint8Array(res.arrayBuffer) : new Uint8Array();
+  if (res.status < 200 || res.status >= 300 || bytes.length < 32) {
+    throw new Error("图标下载失败");
   }
-  const icons = (json.data?.icons || []).filter((i) => i.show_svg);
-  return { icons, total: json.data?.count || icons.length };
+  return bytesToDataUrl(bytes, "image/png");
 }
 
 function openIconfontPicker(onPick, opts = {}) {
@@ -125,17 +146,20 @@ function openIconfontPicker(onPick, opts = {}) {
   let debounceTimer = null;
 
   openPlgOverlay({
-    title: "从 iconfont 选择图标",
+    title: "从 igoutu 选择图标",
     cls: "plg-iconfont-overlay",
     wide: true,
     stack: true,
     tier: 2,
     build: (body, close) => {
       addClasses(body, "plg-modal", "plg-iconfont-modal");
-      body.createDiv({
-        cls: "plg-muted plg-iconfont-hint",
-        text: "数据来自 iconfont.cn，仅供个人学习使用；选中后自动压缩为统一尺寸",
+      const hint = body.createDiv({ cls: "plg-muted plg-iconfont-hint" });
+      hint.appendText("彩色图标来自 ");
+      hint.createEl("a", {
+        text: "Icons8（igoutu）",
+        attr: { href: "https://igoutu.cn", target: "_blank", rel: "noopener noreferrer" },
       });
+      hint.appendText("，选中后保存到账本。");
 
       const searchRow = body.createDiv({ cls: "plg-iconfont-search" });
       const input = searchRow.createEl("input", {
@@ -169,13 +193,19 @@ function openIconfontPicker(onPick, opts = {}) {
             cls: "plg-iconfont-cell",
             attr: { title: String(icon.name || "").trim() || "图标" },
           });
-          setSvgContent(cell, normalizeIconfontSvg(icon.show_svg));
+          cell.createEl("img", {
+            attr: {
+              src: igoutuPngUrl(icon.id, 96),
+              alt: String(icon.name || "").trim() || "图标",
+              draggable: "false",
+            },
+          });
           cell.onclick = async () => {
             if (loading) return;
             loading = true;
             statusEl.setText("正在导入图标…");
             try {
-              const iconUrl = await iconfontSvgToIconUrl(icon.show_svg);
+              const iconUrl = await igoutuIconToDataUrl(icon.id);
               onPick?.({
                 iconUrl,
                 name: String(icon.name || "").trim(),
@@ -209,12 +239,12 @@ function openIconfontPicker(onPick, opts = {}) {
         prevBtn.disabled = true;
         nextBtn.disabled = true;
         try {
-          const { icons, total } = await searchIconfontIcons(query, page, 24);
+          const { icons, total } = await searchIgoutuIcons(query, page, 24);
           renderGrid(icons);
-          statusEl.setText(`共 ${total} 个结果`);
+          statusEl.setText(total ? `共 ${total} 个彩色图标` : "没有结果");
           pageInfo.setText(`第 ${page} 页`);
           prevBtn.disabled = page <= 1;
-          nextBtn.disabled = icons.length < 24;
+          nextBtn.disabled = page * 24 >= total;
         } catch (e) {
           grid.empty();
           grid.createDiv({ cls: "plg-empty", text: "搜索失败，请检查网络后重试" });
@@ -252,9 +282,9 @@ function openIconfontPicker(onPick, opts = {}) {
 
 function attachIconfontPickerButton(tools, app, onSelected, draftName = "") {
   const btn = tools.createEl("button", {
-    text: "iconfont",
+    text: "igoutu",
     cls: "plg-btn-plain",
-    attr: { type: "button", title: "从 iconfont.cn 搜索选择" },
+    attr: { type: "button", title: "从 igoutu 搜索彩色图标" },
   });
   btn.onclick = () => {
     openIconfontPicker((picked) => onSelected(picked), {

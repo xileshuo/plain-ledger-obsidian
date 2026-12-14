@@ -1017,16 +1017,18 @@ function getLifeOsMaxOverlayZIndex() {
   return max + 500;
 }
 
-function isObsidianSettingsOpen(app) {
-  try {
-    const setting = app?.setting;
-    if (!setting) return false;
-    if (setting.activeTab) return true;
-    const el = setting.containerEl;
-    if (el?.isConnected && el.offsetParent !== null) return true;
-  } catch (_) { /* ignore */ }
+function isObsidianSettingsOpen() {
   for (const c of document.querySelectorAll(".modal-container")) {
-    if (c.querySelector(".vertical-tab-content, .vertical-tab-header")) return true;
+    if (!c.querySelector(".vertical-tab-content, .vertical-tab-header")) continue;
+    try {
+      const style = window.getComputedStyle(c);
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      const rect = c.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) continue;
+    } catch (_) {
+      continue;
+    }
+    return true;
   }
   return false;
 }
@@ -1081,7 +1083,7 @@ function elevateLifeOsUpdateModal(modal) {
 }
 
 const USAGE_GUIDE_PATH = "PlainLedger 使用说明.md";
-const USAGE_GUIDE_VERSION = "2026-08-28-plainledger-v9";
+const USAGE_GUIDE_VERSION = "2026-12-14-plainledger-v10";
 
 const USAGE_GUIDE_CONTENT = `> **PlainLedger** 是运行在 Obsidian 里的独立记账面板——账单、分类、订阅规则都保存在**你的库内 JSON**，随 Obsidian / iCloud / Git 同步，不依赖第三方账 App，也不把数据上传到云端服务。
 
@@ -1200,7 +1202,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 工资 15000 工作收入
 \`\`\`
 
-支持金额、分类关键词、时间词（昨天 / 上周三等）。可在 **设置 → 全局关键词** 定制映射。
+支持金额、分类关键词、时间词（昨天 / 周天 / 上周三 / 这周五等）。没写上 / 这 / 下时，取不晚于今天的那个周几。可在 **设置 → 全局关键词** 定制映射。
 
 ### 手动录入
 
@@ -1214,11 +1216,11 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 ## 六、账本：一眼看懂本月
 
-- **本月支出**：当前自然月支出合计，右侧显示收入与月度结余；支出旁显示较上月环比
-- **月度结余**：当月真实收支（**不含**月结结转行）
+- **本月支出**：当前自然月支出合计，旁边是较上月环比
+- **横幅右侧**：同步状态，以及待入账笔数和金额。点开可入账；点「详情」进入这条订阅或周期规则，可看阶段并编辑
 - **年累计结余**：当年 1 月起累计（**不含**结转）
 - **预算环**：设置本月预算后显示进度，超支高亮
-- **待入账**：订阅 / 周期到期项，一点入账
+- **待入账**：订阅 / 周期到期项，在横幅右侧，不在收入或结余的位置
 - **账单列表**：按日分组，支持搜索、分类筛选、报销筛选
 
 **月结行：** 每月 1 日系统自动生成，只读；日合计「支」不含月结。可在 **设置 → 基础与预算 → 月结自动结转** 关闭。
@@ -1232,7 +1234,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 | **账本** | 本月横幅、预算、待入账、账单列表；可切换 **日历** 热力视图 |
 | **统计** | 汇总表（10 行滚动 + 表底总计同/环）· 时间行 ⓘ 提示 · 消费洞察 |
 | **记一笔** | 底栏居中按钮，智能 / 手动 / 截图记账 |
-| **报表** | 分类占比环图（含「其他」桶）、主题筛选、分类明细；筛选状态会记住；手机端搜索框与收入/支出、一级/二级下拉同排显示 |
+| **报表** | 分类占比环图（含「其他」桶）、主题筛选、分类明细。点上方「收入 / 支出 / 结余」，下面的列表跟着只显示对应账单；筛选状态会记住 |
 
 各页「结余 / 支出」口径与账本一致，避免不同 Tab 数字对不上。
 
@@ -1244,7 +1246,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 - **订阅服务**：Netflix、iCloud+ 等续费周期，到期进入待入账
 - **周期 / 分期**：固定周期扣款或分期计划
-- **待入账**：首页与设置均可一键确认入账
+- **待入账**：首页横幅右侧点开后可入账；点「详情」进入这条规则（阶段记录和编辑），不会去分类。设置里的待入账列表同样可以入账
 
 适合管理「还没扣款但已知将要发生」的支出，避免月底才发现漏记。
 
@@ -1252,13 +1254,13 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 ## 九、设置页说明
 
-Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.4**（版本号在标题末尾）。
+Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.32**（版本号在标题末尾）。
 
 | Tab | 内容 |
 |------|------|
 | 授权 | 公版 / 体验版指纹 + 激活码（个人版无此项） |
 | **常用** | 基础与预算、日记联动 |
-| **分类** | 一级 / 二级分类管理 |
+| **分类** | 一级 / 二级分类管理。图标可上传图片、从 igoutu 搜彩色图标，或输入 emoji |
 | **规则** | 待入账、订阅、周期、全局关键词（点标题折叠 / 展开） |
 | **数据** | 导入导出、数据目录、数据文件路径 |
 | **快捷指令** | iOS 主屏 / 背面轻点：复制记一笔链接 |
@@ -1505,11 +1507,19 @@ const PLUGIN_PHILOSOPHY_SUBTITLE =
 
 /** 按版本维护；弹窗默认展开最新版，历史版本点击展开 */
 const PLUGIN_CHANGELOG = {
+  "4.0.32": [
+    "报销：待报销只记进度。确认已报销不另记收入，报回的金额从支出和结余里扣掉",
+    "智能记账：周天、上周三、这周五会落到对应日期。没写上 / 这 / 下时，取不晚于今天的那个周几，时间用中午 12 点，不再记成今天",
+    "账本：横幅右侧是同步和待入账；没有待记时显示「本月已入完」。点详情进入这条规则的阶段记录，可在阶段头编辑",
+    "报表：点收入、支出或结余，下面的列表只显示对应账单",
+    "记一笔：底栏改为实心橙圆和白色加号",
+    "图标：分类和导航的在线搜索改为 igoutu 彩色图标",
+  ],
   "4.0.31": [
     "审核：安全区高度改为样式类读取，不再直接写样式",
   ],
   "4.0.30": [
-    "报销：待报销、部分到账、已报销。到账另记一笔收入，待报销只看待回金额",
+    "报销：待报销、部分报销、已报销。报销回来只改原支出的状态，不再另记收入",
     "分期：记一笔可选期数、每期金额和利息。第一期马上入账，其余在待入账里确认，统计不把总价再记一笔",
     "智能记账：分类和金额之间有空格也能识别，例如「午餐 26.8」",
   ],
@@ -4028,6 +4038,7 @@ function stripAmountFromText(raw, amount) {
   t = t.replace(/([零〇一二两三四五六七八九十百千万]{1,4})\s*$/g, " ");
   t = t.replace(/20\d{2}[-\/.年]\d{1,2}[-\/.月]\d{1,2}日?/g, " ");
   t = t.replace(/昨天|前天|今天|刚才/g, " ");
+  t = t.replace(new RegExp(WEEKDAY_TOKEN_SRC, "g"), " ");
   t = t.replace(/\d{1,2}月\d{1,2}日?/g, " ");
   t = t.replace(/(?:^|\s)\d{1,2}[.\-/]\d{1,2}日?(?=\s|[^\d]|$)/g, " ");
   t = t.replace(/花了|花费|支出|收入|买了|付了|消费|转账/g, " ");
@@ -4226,6 +4237,44 @@ function parseCalendarDate(year, month, day, refNow) {
   return d;
 }
 
+const WEEKDAY_INDEX = { 天: 0, 日: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+const WEEKDAY_TOKEN_SRC = "(上个|下个|这个|上|下|这|本)?(周|星期|礼拜)([一二三四五六日天])";
+const WEEKDAY_TOKEN_RE = new RegExp(WEEKDAY_TOKEN_SRC, "g");
+
+function startOfWeekMonday(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const sinceMon = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - sinceMon);
+  return d;
+}
+
+function dateOnWeek(weekMonday, weekday) {
+  const add = weekday === 0 ? 6 : weekday - 1;
+  const d = new Date(weekMonday);
+  d.setDate(d.getDate() + add);
+  return d;
+}
+
+/** 周天/上周三/这周五。没写上/这/下时，取不晚于今天的最近一个周几。 */
+function parseWeekdayDate(raw, now) {
+  const hit = String(raw || "").match(new RegExp(WEEKDAY_TOKEN_SRC));
+  if (!hit) return null;
+  const prefix = hit[1] || "";
+  const weekday = WEEKDAY_INDEX[hit[3]];
+  if (weekday == null) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let week = startOfWeekMonday(today);
+  if (prefix.startsWith("上")) week.setDate(week.getDate() - 7);
+  else if (prefix.startsWith("下")) week.setDate(week.getDate() + 7);
+  else if (!prefix) {
+    const thisWeek = dateOnWeek(week, weekday);
+    if (thisWeek.getTime() > today.getTime()) week.setDate(week.getDate() - 7);
+  }
+  const d = dateOnWeek(week, weekday);
+  d.setHours(now.getHours(), now.getMinutes(), 0, 0);
+  return d;
+}
+
 function parseRelativeDate(text) {
   const now = new Date();
   const raw = String(text || "");
@@ -4257,6 +4306,9 @@ function parseRelativeDate(text) {
     if (isTrailingMoneyToken(raw, hit.index ?? 0, hit[0])) continue;
     return parseCalendarDate(null, parseInt(hit[2], 10), parseInt(hit[3], 10), now);
   }
+
+  const weekday = parseWeekdayDate(raw, now);
+  if (weekday) return weekday;
 
   return now;
 }
@@ -4445,7 +4497,7 @@ function parseSmartInput(text, categories, globalKeywords, transactions) {
   if (!note && result.matchReason === "fallback") note = textForMatch || "";
 
   const now = new Date();
-  const explicitDate = /(?:^|\s)(\d{1,2})[.\-/](\d{1,2})|月|年|昨天|前天/.test(raw);
+  const explicitDate = /(?:^|\s)(\d{1,2})[.\-/](\d{1,2})|月|年|昨天|前天|周|星期|礼拜/.test(raw);
   const useNoon = explicitDate && dateKey(refDate) !== dateKey(now);
   const timePart = useNoon
     ? "12:00"
@@ -4997,11 +5049,39 @@ function getPlgApp() {
   }
 }
 
-/** 设置窗或其它 Obsidian 模态已打开时，必须走原生 Modal 才能压在上面 */
+/** 设置窗真正铺在屏幕上时才借用系统弹层。关过设置后 activeTab 还会留着，不能拿它判断。 */
 function shouldUseObsidianModalHost() {
-  const a = getPlgApp();
-  if (a && typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen(a)) return true;
-  return !!pickFrontModalContainer();
+  return typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen();
+}
+
+function overlayViewportRoot() {
+  return document.body || document.documentElement;
+}
+
+function presentOverlay(overlay) {
+  if (!overlay) return;
+  const root = document.body || document.documentElement;
+  if (overlay.parentElement !== root) {
+    try { root.appendChild(overlay); } catch (_) { /* ignore */ }
+  }
+  try { overlay.removeAttribute("popover"); } catch (_) { /* ignore */ }
+  try { overlay.classList.add("plg-overlay-viewport"); } catch (_) { /* ignore */ }
+  // 原生 dialog 进最上层，盖住编辑区和右侧账本。挂在 body 上，主题色才继承得到。
+  try {
+    if (typeof overlay.showModal === "function" && !overlay.open) overlay.showModal();
+  } catch (_) { /* 旧环境继续用 fixed */ }
+}
+
+function dismissOverlay(overlay) {
+  if (!overlay) return;
+  try {
+    if (overlay.open && typeof overlay.close === "function") overlay.close();
+  } catch (_) { /* ignore */ }
+  try {
+    if (typeof overlay.hidePopover === "function" && overlay.matches(":popover-open")) {
+      overlay.hidePopover();
+    }
+  } catch (_) { /* ignore */ }
 }
 
 function getOverlayHost(stack = false) {
@@ -5010,9 +5090,11 @@ function getOverlayHost(stack = false) {
     const top = tops[tops.length - 1];
     if (top?.parentElement) return top.parentElement;
   }
-  const body = document.body;
-  if (body && (body.clientHeight > 0 || body.clientWidth > 0)) return body;
-  return document.documentElement;
+  return overlayViewportRoot();
+}
+
+function pinOverlayToViewport(overlay) {
+  presentOverlay(overlay);
 }
 
 function readOverlayZ(el) {
@@ -5147,8 +5229,9 @@ function createMobileModalShell(body, modalCls = "plg-modal") {
 }
 
 function attachOverlayPanelDrag(overlay, panel, head) {
-  if (typeof window === "undefined" || isMobileCaptureUi()) return;
+  if (typeof window === "undefined" || isMobileCaptureUi()) return () => {};
   head.addClass("plg-overlay-draggable-head");
+  let armed = false;
   let dragging = false;
   let startX = 0;
   let startY = 0;
@@ -5158,30 +5241,30 @@ function attachOverlayPanelDrag(overlay, panel, head) {
   const onDown = (e) => {
     if (e.button != null && e.button !== 0) return;
     if (e.target.closest(".plg-overlay-close, button, input, select, textarea, a, label")) return;
-    dragging = true;
+    armed = true;
+    dragging = false;
     const rect = panel.getBoundingClientRect();
-    panel.addClass("plg-overlay-panel-floating");
-    applyCssProps(panel, {
-      "--plg-drag-left": `${rect.left}px`,
-      "--plg-drag-top": `${rect.top}px`,
-    });
     startX = e.clientX;
     startY = e.clientY;
     startLeft = rect.left;
     startTop = rect.top;
-    head.addClass("dragging");
-    e.preventDefault();
   };
 
   const onMove = (e) => {
-    if (!dragging) return;
+    if (!armed || !overlay.isConnected) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
+    if (!dragging) {
+      if (Math.abs(dx) + Math.abs(dy) < 6) return;
+      dragging = true;
+      panel.addClass("plg-overlay-panel-floating");
+      head.addClass("dragging");
+    }
+    const rect = panel.getBoundingClientRect();
+    const w = rect.width || panel.offsetWidth || 420;
+    const h = rect.height || panel.offsetHeight || 320;
     const maxW = window.innerWidth;
     const maxH = window.innerHeight;
-    const rect = panel.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
     const left = Math.min(Math.max(8, startLeft + dx), Math.max(8, maxW - w - 8));
     const top = Math.min(Math.max(8, startTop + dy), Math.max(8, maxH - h - 8));
     applyCssProps(panel, {
@@ -5191,6 +5274,7 @@ function attachOverlayPanelDrag(overlay, panel, head) {
   };
 
   const onUp = () => {
+    armed = false;
     dragging = false;
     head.removeClass("dragging");
   };
@@ -5198,6 +5282,13 @@ function attachOverlayPanelDrag(overlay, panel, head) {
   head.addEventListener("mousedown", onDown);
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
+  return () => {
+    armed = false;
+    dragging = false;
+    head.removeEventListener("mousedown", onDown);
+    window.removeEventListener("mousemove", onMove);
+    window.removeEventListener("mouseup", onUp);
+  };
 }
 
 function applyPlgOverlayZ(overlay, z) {
@@ -5218,18 +5309,17 @@ function openPlgOverlay(opts) {
     closePlgOverlayModals();
   }
 
-  // 木木夕等：设置窗打开时必须用 Obsidian Modal 才能压在设置上面
-  if (shouldUseObsidianModalHost()) {
+  const isCapture = String(cls).includes("plg-capture-overlay");
+  // 记一笔始终铺在整个窗口上。只有设置窗正开着时，其它面板才借用系统弹层。
+  if (!isCapture && shouldUseObsidianModalHost()) {
     const closer = openPlgOverlayViaObsidianModal(opts);
     if (closer) return closer;
   }
 
-  const host = getOverlayHost(stack);
-  const overlay = host.createDiv({ cls: "plg-overlay" });
-  addClasses(overlay, "lifeos-overlay");
-  try { host.appendChild(overlay); } catch (_) { /* already attached */ }
+  const overlay = document.createElement("dialog");
+  addClasses(overlay, "plg-overlay", "lifeos-overlay");
+  presentOverlay(overlay);
 
-  const isCapture = String(cls).includes("plg-capture-overlay");
   const depth = document.querySelectorAll(".lifeos-overlay, .plg-overlay").length;
   const floorZ = isCapture ? 1000050 : 1000000;
   const tierBoost = Math.max(0, Number(tier) || 0) * 100;
@@ -5248,12 +5338,21 @@ function openPlgOverlay(opts) {
   const body = panel.createDiv({ cls: "plg-overlay-body" });
   addClasses(body, "lifeos-overlay-body");
   const releaseMobileFit = bindMobileOverlayViewport(overlay, panel, cls);
+  const releaseDrag = attachOverlayPanelDrag(overlay, panel, head);
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
+    releaseDrag?.();
     releaseMobileFit?.();
+    dismissOverlay(overlay);
     overlay.remove();
   };
+  overlay.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
   head.querySelector(".plg-overlay-close").onclick = close;
-  attachOverlayPanelDrag(overlay, panel, head);
   overlay.addEventListener("click", (e) => {
     if (e.target !== overlay) return;
     if (overlay._plgIgnoreBackdropUntil && Date.now() < overlay._plgIgnoreBackdropUntil) return;
@@ -5262,7 +5361,7 @@ function openPlgOverlay(opts) {
   panel.addEventListener("click", (e) => e.stopPropagation());
   window.requestAnimationFrame(() => {
     try {
-      if (overlay.parentElement) overlay.parentElement.appendChild(overlay);
+      presentOverlay(overlay);
       const z2 = Math.max(z, getPlgFrontOverlayZ() + 50);
       if (z2 > readOverlayZ(overlay)) applyPlgOverlayZ(overlay, z2);
     } catch (_) { /* ignore */ }
@@ -6169,15 +6268,15 @@ function openEditTransaction(app, plugin, tx, onSaved, onDeleted, opts = {}) {
         syncSettleVisible();
       };
       const settleRow = divCls(formHost, "plg-bill-form-row plg-edit-settle-row");
-      settleRow.createSpan({ cls: "plg-bill-form-label", text: "到账" });
+      settleRow.createSpan({ cls: "plg-bill-form-label", text: "报销" });
       const settleCtrl = divCls(settleRow, "plg-bill-form-control plg-link-inline-control");
       fields.settleAmt = settleCtrl.createEl("input", {
         type: "number",
         cls: "plg-input-num",
-        attr: { step: "0.01", min: "0", inputmode: "decimal", placeholder: "到账金额" },
+        attr: { step: "0.01", min: "0", inputmode: "decimal", placeholder: "报销金额" },
       });
       const settleBtn = settleCtrl.createEl("button", {
-        text: "记到账",
+        text: "确认已报销",
         cls: "plg-btn-primary",
         attr: { type: "button" },
       });
@@ -6197,8 +6296,8 @@ function openEditTransaction(app, plugin, tx, onSaved, onDeleted, opts = {}) {
         e.preventDefault();
         e.stopPropagation();
         const ok = await plugin.store.settleReimbursement(editTx.id, Number(fields.settleAmt.value));
-        if (!ok) return new Notice("到账金额无效，或这笔已经报完");
-        new Notice("已另记一笔报销到账");
+        if (!ok) return new Notice("金额无效，或这笔已经报完");
+        new Notice(ok.left > 0 ? `已确认报销，还剩 ${fmtMoney(ok.left)}` : "已确认报销");
         onSaved?.();
         close();
       };
@@ -8239,7 +8338,7 @@ function openCapturePanel(plugin, opts = {}) {
   });
 }
 
-// ─── iconfont.cn 图标搜索与选择 ───────────────────────────────────────────────
+// ─── igoutu（Icons8）彩色图标搜索与选择 ───────────────────────────────────────
 
 function svgHtmlToDataUrl(svgHtml) {
   const svg = normalizeIconfontSvg(svgHtml);
@@ -8331,32 +8430,53 @@ function rasterizeSvgToPngDataUrl(svg) {
   });
 }
 
-async function searchIconfontIcons(query, page = 1, pageSize = 24) {
+function igoutuPngUrl(id, size) {
+  return `https://img.icons8.com/?size=${size}&id=${encodeURIComponent(id)}&format=png`;
+}
+
+function bytesToDataUrl(bytes, mime) {
+  let binary = "";
+  const chunk = 0x4000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+async function searchIgoutuIcons(query, page = 1, pageSize = 24) {
   const q = String(query || "").trim();
   if (!q) return { icons: [], total: 0 };
   if (typeof requestUrl !== "function") throw new Error("当前环境不支持网络请求");
-  const body = new URLSearchParams({
-    q,
-    page: String(page),
-    pageSize: String(Math.min(pageSize, 54)),
-    sortType: "updated_at",
-    t: String(Date.now()),
+  const amount = Math.min(Math.max(pageSize, 1), 24);
+  const offset = Math.max(0, (page - 1) * amount);
+  const url = "https://search.icons8.com/api/iconsets/v5/search?" + new URLSearchParams({
+    term: q,
+    amount: String(amount),
+    offset: String(offset),
+    platform: "color",
+    language: "zh",
+    authors: "icons8",
   }).toString();
-  const res = await requestUrl({
-    url: "https://www.iconfont.cn/api/icon/search.json",
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-      Referer: `https://www.iconfont.cn/search/index?q=${encodeURIComponent(q)}`,
-    },
-    body,
-  });
+  const res = await requestUrl({ url, method: "GET", throw: false });
+  if (res.status < 200 || res.status >= 300) throw new Error("igoutu 搜索失败");
   const json = res.json;
-  if (!json || json.code !== 200) {
-    throw new Error(json?.message || "iconfont 搜索失败");
+  if (!json || json.success === false) throw new Error("igoutu 搜索失败");
+  const icons = (json.icons || []).filter((icon) => icon && icon.id && icon.isColor !== false);
+  const total = Number(json.parameters?.countAll) || icons.length;
+  return { icons, total };
+}
+
+async function igoutuIconToDataUrl(id) {
+  const res = await requestUrl({
+    url: igoutuPngUrl(id, 128),
+    method: "GET",
+    throw: false,
+  });
+  const bytes = res.arrayBuffer ? new Uint8Array(res.arrayBuffer) : new Uint8Array();
+  if (res.status < 200 || res.status >= 300 || bytes.length < 32) {
+    throw new Error("图标下载失败");
   }
-  const icons = (json.data?.icons || []).filter((i) => i.show_svg);
-  return { icons, total: json.data?.count || icons.length };
+  return bytesToDataUrl(bytes, "image/png");
 }
 
 function openIconfontPicker(onPick, opts = {}) {
@@ -8366,17 +8486,20 @@ function openIconfontPicker(onPick, opts = {}) {
   let debounceTimer = null;
 
   openPlgOverlay({
-    title: "从 iconfont 选择图标",
+    title: "从 igoutu 选择图标",
     cls: "plg-iconfont-overlay",
     wide: true,
     stack: true,
     tier: 2,
     build: (body, close) => {
       addClasses(body, "plg-modal", "plg-iconfont-modal");
-      body.createDiv({
-        cls: "plg-muted plg-iconfont-hint",
-        text: "数据来自 iconfont.cn，仅供个人学习使用；选中后自动压缩为统一尺寸",
+      const hint = body.createDiv({ cls: "plg-muted plg-iconfont-hint" });
+      hint.appendText("彩色图标来自 ");
+      hint.createEl("a", {
+        text: "Icons8（igoutu）",
+        attr: { href: "https://igoutu.cn", target: "_blank", rel: "noopener noreferrer" },
       });
+      hint.appendText("，选中后保存到账本。");
 
       const searchRow = body.createDiv({ cls: "plg-iconfont-search" });
       const input = searchRow.createEl("input", {
@@ -8410,13 +8533,19 @@ function openIconfontPicker(onPick, opts = {}) {
             cls: "plg-iconfont-cell",
             attr: { title: String(icon.name || "").trim() || "图标" },
           });
-          setSvgContent(cell, normalizeIconfontSvg(icon.show_svg));
+          cell.createEl("img", {
+            attr: {
+              src: igoutuPngUrl(icon.id, 96),
+              alt: String(icon.name || "").trim() || "图标",
+              draggable: "false",
+            },
+          });
           cell.onclick = async () => {
             if (loading) return;
             loading = true;
             statusEl.setText("正在导入图标…");
             try {
-              const iconUrl = await iconfontSvgToIconUrl(icon.show_svg);
+              const iconUrl = await igoutuIconToDataUrl(icon.id);
               onPick?.({
                 iconUrl,
                 name: String(icon.name || "").trim(),
@@ -8450,12 +8579,12 @@ function openIconfontPicker(onPick, opts = {}) {
         prevBtn.disabled = true;
         nextBtn.disabled = true;
         try {
-          const { icons, total } = await searchIconfontIcons(query, page, 24);
+          const { icons, total } = await searchIgoutuIcons(query, page, 24);
           renderGrid(icons);
-          statusEl.setText(`共 ${total} 个结果`);
+          statusEl.setText(total ? `共 ${total} 个彩色图标` : "没有结果");
           pageInfo.setText(`第 ${page} 页`);
           prevBtn.disabled = page <= 1;
-          nextBtn.disabled = icons.length < 24;
+          nextBtn.disabled = page * 24 >= total;
         } catch (e) {
           grid.empty();
           grid.createDiv({ cls: "plg-empty", text: "搜索失败，请检查网络后重试" });
@@ -8493,9 +8622,9 @@ function openIconfontPicker(onPick, opts = {}) {
 
 function attachIconfontPickerButton(tools, app, onSelected, draftName = "") {
   const btn = tools.createEl("button", {
-    text: "iconfont",
+    text: "igoutu",
     cls: "plg-btn-plain",
-    attr: { type: "button", title: "从 iconfont.cn 搜索选择" },
+    attr: { type: "button", title: "从 igoutu 搜索彩色图标" },
   });
   btn.onclick = () => {
     openIconfontPicker((picked) => onSelected(picked), {
@@ -8724,7 +8853,7 @@ function buildCategoryIdentityEditor(parent, draft, opts = {}) {
   const clearBtn = tools.createEl("button", { text: "清除图片", cls: "plg-btn-plain", attr: { type: "button" } });
   card.createDiv({
     cls: "plg-muted plg-cat-identity-hint",
-    text: "默认使用名称首字；可上传图片、从 iconfont 搜索或输入 emoji，三者互斥",
+    text: "默认使用名称首字；可上传图片、从 igoutu 搜索或输入 emoji，三者互斥",
   });
 
   const renderPreview = () => {
@@ -9036,10 +9165,10 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
   form.createDiv({
     cls: "plg-muted plg-bill-form-hint plg-bill-form-hint-top",
     text: isNewPhase
-      ? "开启新的续费阶段：开始日默认今天；结束日留空则只配置下一笔自动生成，填写结束日可一并补录该区间账单。"
+      ? "开启新阶段：开始日默认今天；结束日留空则只配置下一笔自动生成，填写结束日可一并补录该区间账单。"
       : (mode === "edit"
         ? "可调整金额、周期或起止日期，下方会预览期数与合计；保存后同步更新该阶段全部账单。"
-        : "填写金额、周期与起止日期；系统按周期计算各期扣费日，已有同日账单会自动跳过。"),
+        : "填写金额、周期与起止日期；系统按周期计算各期账单日，已有同日账单会自动跳过。"),
   });
 
   const inferredFromTxs = opts.phaseTxs?.length
@@ -9068,7 +9197,7 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
   fillCycleSelect(cycleSelect, initialCycle);
 
   const periodsItem = metaRow.createDiv({ cls: "plg-supplement-meta-item" });
-  periodsItem.createSpan({ cls: "plg-supplement-meta-label", text: "期数" });
+  periodsItem.createSpan({ cls: "plg-supplement-meta-label", text: "笔数" });
   const periodsVal = periodsItem.createEl("input", {
     type: "number",
     cls: "plg-field-box plg-field-box-readonly",
@@ -9100,8 +9229,8 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
   );
   const summaryHint = form.createDiv({ cls: "plg-muted plg-bill-form-hint plg-bill-form-hint-top plg-supplement-summary" });
 
-  const recordLabel = opts.recordLabel || "续费记录";
-  const cycleLabel = opts.cycleLabel || "订阅周期";
+  const recordLabel = opts.recordLabel || "账单";
+  const cycleLabel = opts.cycleLabel || "周期";
 
   function getBillingItem() {
     const start = startDateField?.getValue?.() || "";
@@ -9132,11 +9261,11 @@ function mountSubscriptionBatchForm(form, item, opts = {}) {
     } else if (cycleSelect.value === "custom" && !(parseInt(intervalInput.value, 10) > 0)) {
       summaryHint.textContent = "请填写自定义间隔天数";
     } else if (!dates.length) {
-      summaryHint.textContent = `该区间内没有符合${cycleLabel}的扣费日${cycleHint}`;
+      summaryHint.textContent = `该区间内没有符合${cycleLabel}的账单日${cycleHint}`;
     } else if (mode === "edit") {
       summaryHint.textContent = `预览：${dates.length} 笔 · 合计 ${fmtMoney(dates.length * amount)} · 保存后同步更新${cycleHint}`;
     } else if (skipped && !toAdd.length) {
-      summaryHint.textContent = `所选区间 ${dates.length} 个扣费日均已有记录，无需补录${cycleHint}`;
+      summaryHint.textContent = `所选区间 ${dates.length} 个账单日均已有记录，无需补录${cycleHint}`;
     } else if (skipped) {
       summaryHint.textContent = `预览：将补录 ${toAdd.length} 笔（跳过 ${skipped} 笔已有）· 合计 ${fmtMoney(toAdd.length * amount)} · 写入总账本与${recordLabel}${cycleHint}`;
     } else {
@@ -9264,7 +9393,7 @@ function buildBillIdentityEditor(parent, draft, meta = {}) {
     cls: "plg-muted plg-cat-identity-hint",
     text: meta.identityHint || (kind === "recurring"
       ? "先选上方入账位置，再填规则名称；选中二级可继承图标"
-      : "默认使用预设或名称首字；可上传图片、从 iconfont 搜索或输入 emoji"),
+      : "默认使用预设或名称首字；可上传图片、从 igoutu 搜索或输入 emoji"),
   });
 
   const previewItem = () => {
@@ -9895,7 +10024,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
       function updateStatus() {
         statusHint.textContent = state.active
           ? "生效中 · 将按周期自动生成账单"
-          : "已暂停 · 不自动生成，历史记账记录保留";
+          : "已暂停 · 不自动生成，历史账单保留";
         statusHint.classList.toggle("paused", !state.active);
       }
       toggle.onchange = () => {
@@ -9903,7 +10032,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
         updateStatus();
       };
 
-      billFormRow(form, "开始时间", (ctrl) => {
+      billFormRow(form, "开始日期", (ctrl) => {
         startDateField = mountDateField(ctrl, {
           value: billingDateValue(bill),
           onChange: (v) => { if (v) applyBillingAnchorFromDate(bill, v); },
@@ -9912,7 +10041,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
 
       hintEl = form.createDiv({
         cls: "plg-muted plg-bill-form-hint",
-        text: "同一二级下可有多条规则（如父亲/母亲健康险）；入账走二级，名称区分各条。续费变更请用「开启新阶段」。",
+        text: "同一二级下可有多条规则（如父亲/母亲健康险）；入账走二级，名称区分各条。金额或周期变了，用「开启新阶段」。",
       });
 
       updateStatus();
@@ -9952,6 +10081,21 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
       refreshCats();
 
       const btnRow = body.createDiv({ cls: "plg-modal-actions" });
+      if (!isNew) {
+        btnRow.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = () => {
+          confirmPlgAction({
+            title: "删除周期规则",
+            message: "确定删除这条周期规则吗？已入账的历史账单不会被删除。",
+            confirmText: "删除",
+            danger: true,
+            onConfirm: async () => {
+              await plugin.store.deleteRecurring(bill.id);
+              onSaved?.();
+              close();
+            },
+          });
+        };
+      }
       btnRow.createEl("button", { text: "取消", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = close;
       btnRow.createEl("button", { text: "保存", cls: "mod-cta", attr: { type: "button" } }).onclick = async () => {
         const title = identityEditor.titleInput.value.trim();
@@ -9962,7 +10106,7 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
         const subName = (subField?.getValue() || state.subcategory || title).trim();
         if (!subName) return new Notice("请填写入账二级");
         const startDate = startDateField.getValue();
-        if (!startDate) return new Notice("请选择开始时间");
+        if (!startDate) return new Notice("请选择开始日期");
         if (state.cycle === "custom" && !(parseInt(intervalInput.value, 10) > 0)) {
           return new Notice("请填写自定义间隔天数");
         }
@@ -10007,10 +10151,15 @@ function openRecurringBill(app, plugin, item, onSaved, opts = {}) {
           const phase = getActiveRecurringPhase(bill);
           if (phase) {
             Object.assign(phase, formData);
-            if (!state.active && !phase.endDate) phase.endDate = dateKey(new Date());
             syncRecurringFromPhase(bill, phase);
           }
-          bill.active = state.active;
+          if (state.active) {
+            bill.active = true;
+            bill.pausedAt = "";
+            if (phase) phase.endDate = "";
+          } else {
+            closeRecurringPhase(bill, bill.pausedAt || dateKey(new Date()));
+          }
         }
         bill.nextDate = computeInitialNextDate(bill, new Date());
         const backfilled = await plugin.store.saveRecurring(bill);
@@ -10105,6 +10254,7 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
     category: sub.category || defaultCat,
     subcategory: sub.subcategory || "",
     cycle: sub.cycle || "monthly",
+    active: isNewSub ? true : isSubscriptionRenewing(sub),
   };
   const modalTitle = isNewSub
     ? "新增订阅"
@@ -10136,7 +10286,7 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
         amountInput.value = sub.amount ? String(sub.amount) : "";
       });
 
-      billFormRow(form, "入账分类", (ctrl) => {
+      billFormRow(form, "入账一级", (ctrl) => {
         catSelect = ctrl.createEl("select");
       });
 
@@ -10170,39 +10320,41 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
       });
       intervalRow.row.toggleClass("plg-is-hidden", state.cycle !== "custom");
 
-      const statusRow = form.createDiv({ cls: "plg-bill-form-row" });
+      const statusRow = form.createDiv({ cls: "plg-bill-form-row plg-recurring-status-row" });
       statusRow.createSpan({ cls: "plg-bill-form-label", text: "状态" });
-      const statusEl = statusRow.createDiv({ cls: "plg-bill-form-control plg-sub-status-text" });
+      const statusCtrl = statusRow.createDiv({ cls: "plg-bill-form-control plg-recurring-status-control" });
+      const switchLabel = statusCtrl.createEl("label", {
+        cls: "plg-slide-switch",
+        attr: { "aria-label": "自动生成状态" },
+      });
+      const toggle = switchLabel.createEl("input", { type: "checkbox" });
+      toggle.checked = state.active;
+      switchLabel.createSpan({ cls: "plg-slide-track" });
+      const statusHint = statusCtrl.createSpan({ cls: "plg-muted plg-recurring-status-hint" });
 
       let startDateField;
-      let pausedDateField;
 
       function updateStatus() {
-        const paused = pausedDateField?.getValue() || "";
-        statusEl.textContent = paused
-          ? `已暂停（${paused} 起不再自动续费）`
-          : "续费中 · 将按当前阶段自动生成账单";
-        statusEl.classList.toggle("paused", !!paused);
+        statusHint.textContent = state.active
+          ? "生效中 · 将按周期自动生成账单"
+          : "已暂停 · 不自动生成，历史账单保留";
+        statusHint.classList.toggle("paused", !state.active);
       }
+      toggle.onchange = () => {
+        state.active = toggle.checked;
+        updateStatus();
+      };
 
-      billFormRow(form, "开始时间", (ctrl) => {
+      billFormRow(form, "开始日期", (ctrl) => {
         startDateField = mountDateField(ctrl, {
           value: subscriptionDateValue(sub, "startDate") || billingDateValue(sub),
           onChange: (v) => { if (v) applySubscriptionStartDate(sub, v); },
         });
       });
 
-      billFormRow(form, "暂停时间", (ctrl) => {
-        pausedDateField = mountDateField(ctrl, {
-          value: subscriptionDateValue(sub, "pausedAt"),
-          optional: true,
-          onChange: () => updateStatus(),
-        });
-      });
-
       hintEl = form.createDiv({
         cls: "plg-muted plg-bill-form-hint",
-        text: "入账分类决定账单在总账本中的位置（默认软件续费，可改）。开始时间决定扣费日；暂停时间留空表示续费中。金额/周期变更将自动保存为新阶段。",
+        text: "入账一级、入账二级决定账单在总账本中的位置（默认软件续费，可改）。开始日期决定账单日。关掉状态即从今天暂停，打开则继续当前阶段。金额或周期变更会另存为新阶段。",
       });
 
       updateStatus();
@@ -10233,6 +10385,21 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
       refreshCats();
 
       const btnRow = body.createDiv({ cls: "plg-modal-actions" });
+      if (!isNewSub) {
+        btnRow.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = () => {
+          confirmPlgAction({
+            title: "删除订阅规则",
+            message: "确定删除这条订阅规则吗？已入账的历史账单不会被删除。",
+            confirmText: "删除",
+            danger: true,
+            onConfirm: async () => {
+              await plugin.store.deleteSubscription(sub.id);
+              onSaved?.();
+              close();
+            },
+          });
+        };
+      }
       btnRow.createEl("button", { text: "取消", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = close;
       btnRow.createEl("button", { text: "保存", cls: "mod-cta", attr: { type: "button" } }).onclick = async () => {
         const name = identityEditor.nameInput.value.trim();
@@ -10240,8 +10407,7 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
         if (!name) return new Notice("请填写名称");
         if (!amount) return new Notice("请填写金额");
         const startDate = startDateField.getValue();
-        if (!startDate) return new Notice("请选择开始时间");
-        const pausedAt = pausedDateField.getValue() || "";
+        if (!startDate) return new Notice("请选择开始日期");
         if (state.cycle === "custom" && !(parseInt(intervalInput.value, 10) > 0)) {
           return new Notice("请填写自定义间隔天数");
         }
@@ -10272,23 +10438,31 @@ function openSubscriptionBill(app, plugin, item, preset, onSaved, opts = {}) {
           sub.phases = [{
             id: uid(),
             ...formData,
-            endDate: pausedAt,
+            endDate: state.active ? "" : dateKey(new Date()),
           }];
           syncSubscriptionFromPhase(sub, sub.phases[0]);
           sub.source = "manual";
-          if (!pausedAt) sub.userActivated = true;
+          sub.active = state.active;
+          sub.pausedAt = state.active ? "" : dateKey(new Date());
+          if (state.active) sub.userActivated = true;
         } else if (newPhaseMode || subscriptionPhaseFormChanged(activePhase, formData)) {
           startSubscriptionPhase(sub, formData);
-          if (pausedAt) closeSubscriptionPhase(sub, pausedAt);
-          sub.userActivated = true;
+          if (!state.active) closeSubscriptionPhase(sub, dateKey(new Date()));
+          else sub.userActivated = true;
         } else {
           const phase = getActiveSubscriptionPhase(sub);
           if (phase) {
             Object.assign(phase, formData);
-            phase.endDate = pausedAt;
             syncSubscriptionFromPhase(sub, phase);
           }
-          if (!pausedAt) sub.userActivated = true;
+          if (state.active) {
+            sub.active = true;
+            sub.pausedAt = "";
+            if (phase) phase.endDate = "";
+            sub.userActivated = true;
+          } else {
+            closeSubscriptionPhase(sub, sub.pausedAt || dateKey(new Date()));
+          }
         }
 
         sub.nextDate = computeInitialNextDate(sub, new Date());
@@ -10462,6 +10636,9 @@ function openPlgSettings(app, plugin, onRefresh, focusOpts = null) {
 
 function renderPendingDuesPanel(parent, plugin, opts = {}) {
   const dues = collectPendingDues(plugin.store.data);
+  const listOnly = !!opts.listOnly;
+  const wantOpen = !!plugin.settings.uiState?.pendingDuesExpanded;
+  if (listOnly && (!dues.length || !wantOpen)) return null;
   if (!dues.length) {
     if (!opts.showEmpty) return null;
     parent.createDiv({
@@ -10480,43 +10657,46 @@ function renderPendingDuesPanel(parent, plugin, opts = {}) {
   const card = parent.createDiv({
     cls: "plg-pending-dues-card"
       + (opts.compact ? " compact" : "")
+      + (listOnly ? " list-only" : "")
       + (opts.variant === "mobile-budget" ? " mobile-budget-slot" : "")
-      + (collapsible ? " collapsible" : "")
-      + (expanded ? " open" : ""),
+      + (collapsible && !listOnly ? " collapsible" : "")
+      + (expanded || listOnly ? " open" : ""),
   });
-  const head = card.createDiv({
-    cls: "plg-pending-dues-head" + (collapsible ? " clickable" : ""),
-  });
-  if (collapsible) {
-    head.setAttr("role", "button");
-    head.setAttr("tabindex", "0");
-    head.setAttr("aria-expanded", expanded ? "true" : "false");
-  }
-  const titleRow = head.createDiv({ cls: "plg-pending-dues-title-row" });
-  titleRow.createSpan({
-    cls: "plg-pending-dues-title",
-    text: overdueN
-      ? `本月待入账 ${dues.length} 笔 · ${overdueN} 笔已到期`
-      : `本月待入账 ${dues.length} 笔`,
-  });
-  head.createDiv({ cls: "plg-pending-dues-total", text: fmtMoney(total) });
-  const toggle = () => {
-    if (!collapsible) return;
-    plugin.settings.uiState = plugin.settings.uiState || {};
-    const next = !expanded;
-    plugin.settings.uiState.pendingDuesExpanded = next;
-    if (!next) plugin.settings.uiState.pendingDuesShowAll = false;
-    plugin.saveSettings();
-    opts.onRefresh?.();
-  };
-  if (collapsible) {
-    head.addEventListener("click", toggle);
-    head.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        toggle();
-      }
+  if (!listOnly) {
+    const head = card.createDiv({
+      cls: "plg-pending-dues-head" + (collapsible ? " clickable" : ""),
     });
+    if (collapsible) {
+      head.setAttr("role", "button");
+      head.setAttr("tabindex", "0");
+      head.setAttr("aria-expanded", expanded ? "true" : "false");
+    }
+    const titleRow = head.createDiv({ cls: "plg-pending-dues-title-row" });
+    titleRow.createSpan({
+      cls: "plg-pending-dues-title",
+      text: overdueN
+        ? `本月待入账 ${dues.length} 笔 · ${overdueN} 笔已到期`
+        : `本月待入账 ${dues.length} 笔`,
+    });
+    head.createDiv({ cls: "plg-pending-dues-total", text: fmtMoney(total) });
+    const toggle = () => {
+      if (!collapsible) return;
+      plugin.settings.uiState = plugin.settings.uiState || {};
+      const next = !expanded;
+      plugin.settings.uiState.pendingDuesExpanded = next;
+      if (!next) plugin.settings.uiState.pendingDuesShowAll = false;
+      plugin.saveSettings();
+      opts.onRefresh?.();
+    };
+    if (collapsible) {
+      head.addEventListener("click", toggle);
+      head.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    }
   }
   const list = (opts.variant === "mobile-budget" && opts.listHost)
     ? opts.listHost.createDiv({ cls: "plg-pending-dues-list" + (collapsible && !expanded ? " hidden" : "") })
@@ -10560,10 +10740,26 @@ function renderPendingDuesPanel(parent, plugin, opts = {}) {
         attr: { type: "button" },
       }).onclick = (e) => {
         e.stopPropagation();
-        plugin.openDashboardSettings({
-          section: d.kind === "recurring" ? "recurring" : "subscription",
-          id: d.id,
-        });
+        const data = plugin.store.data;
+        const refresh = () => {
+          plugin.refreshView?.();
+          opts.onRefresh?.();
+        };
+        if (d.kind === "recurring") {
+          const item = (data.recurring || []).find((row) => row.id === d.id);
+          if (!item) {
+            new Notice("找不到这条周期规则");
+            return;
+          }
+          openRecurringPhaseHistory(plugin.app, plugin, { ...item }, refresh);
+          return;
+        }
+        const item = (data.subscriptions || []).find((row) => row.id === d.id);
+        if (!item) {
+          new Notice("找不到这条订阅规则");
+          return;
+        }
+        openSubscriptionPhaseHistory(plugin.app, plugin, { ...item }, refresh);
       };
     }
   });
@@ -11049,7 +11245,7 @@ function renderPlgRulesPanel(panel, plugin, onRefresh, focusOpts) {
     plugin,
     "subscription",
     "订阅服务",
-    "续费周期、支出统计与服务列表。",
+    "按周期自动生成账单，可查看阶段和支出。",
     (body) => {
       body.addClass("plg-settings-rich-block");
       renderSettingsSubscriptions(body, plugin, focusOpts);
@@ -11063,7 +11259,7 @@ function renderPlgRulesPanel(panel, plugin, onRefresh, focusOpts) {
     plugin,
     "recurring",
     "周期 / 分期",
-    "固定周期自动记账规则。",
+    "按周期自动生成账单。",
     (body) => {
       body.addClass("plg-settings-rich-block");
       renderSettingsRecurring(body, plugin, focusOpts);
@@ -11539,7 +11735,7 @@ function renderSettingsRecurring(container, plugin, focusOpts = null) {
         popEmpty: "暂无周期支出",
       },
       {
-        label: "生效规则",
+        label: "生效中",
         val: String(activeItems.length),
         cls: "purple",
         icon: "🔄",
@@ -11612,9 +11808,7 @@ function renderSettingsRecurring(container, plugin, focusOpts = null) {
       });
       textCol.createDiv({
         cls: "plg-sub-card-stats",
-        text: isActive
-          ? `${phaseHint}开始 ${stats.start} · 已记 ${stats.periods} 期 · ${fmtMoney(stats.amount)}`
-          : `${phaseHint}开始 ${stats.start} · ${stats.periods} 笔 · 累计 ${fmtMoney(stats.amount)}`,
+        text: `${phaseHint}开始 ${stats.start} · ${stats.periods} 笔 · 合计 ${fmtMoney(stats.amount)}`,
       });
 
       const side = top.createDiv({ cls: "plg-sub-card-side" });
@@ -11632,64 +11826,10 @@ function renderSettingsRecurring(container, plugin, focusOpts = null) {
         openRecurringPhaseHistory(plugin.app, plugin, item, () => renderAll());
       };
 
-      card.onclick = (e) => {
-        if (e.target.closest("button, .plg-sub-card-actions, .plg-sub-card-side")) return;
+      card.onclick = () => {
         openRecurringPhaseHistory(plugin.app, plugin, item, () => renderAll());
       };
 
-      const actions = card.createDiv({ cls: "plg-recurring-actions plg-sub-card-actions" });
-      actions.createEl("button", {
-        text: "记录",
-        cls: "plg-btn-ghost",
-        attr: { type: "button" },
-      }).onclick = (e) => {
-        e.stopPropagation();
-        openRecurringPhaseHistory(plugin.app, plugin, item, () => renderAll());
-      };
-      actions.createEl("button", { text: "生成", cls: "plg-btn-primary", attr: { type: "button" } }).onclick = async (e) => {
-        e.stopPropagation();
-        await plugin.store.generateRecurring(item.id);
-        new Notice("已生成本期账单");
-        plugin.refreshView();
-        renderAll();
-      };
-      actions.createEl("button", {
-        text: isActive ? "暂停" : "开启新阶段",
-        cls: isActive ? "plg-btn-ghost" : "plg-btn-primary",
-        attr: {
-          type: "button",
-          title: isActive
-            ? "暂停自动生成，当前阶段保留在记账记录中"
-            : "从今天起新建一个续费阶段（金额、周期可在此设置）",
-        },
-      }).onclick = async (e) => {
-        e.stopPropagation();
-        if (isActive) {
-          closeRecurringPhase(item, dateKey(new Date()));
-          await plugin.store.saveRecurring(item);
-          plugin.refreshView?.();
-          renderAll();
-        } else {
-          openStartNewRecurringPhase(plugin.app, plugin, item, () => renderAll());
-        }
-      };
-      actions.createEl("button", { text: "编辑", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        openRecurringBill(plugin.app, plugin, { ...item }, () => renderAll());
-      };
-      actions.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        confirmPlgAction({
-          title: "删除周期规则",
-          message: "确定删除这条周期记账规则吗？已入账的历史账单不会被删除。",
-          confirmText: "删除",
-          danger: true,
-          onConfirm: async () => {
-            await plugin.store.deleteRecurring(item.id);
-            renderAll();
-          },
-        });
-      };
     });
   };
 
@@ -12112,12 +12252,12 @@ function getSubscriptionRenewalApi(item) {
     kind: "subscription",
     item,
     displayName: item.name || "订阅",
-    phaseTitle: "续费阶段",
-    recordLabel: "续费记录",
+    phaseTitle: "阶段",
+    recordLabel: "账单",
     supplementTitle: `补录 · ${item.name}`,
     linkTitle: `${item.name} · 关联已有账单`,
-    linkHint: "选择总账本中尚未计入续费阶段的账单，关联后将出现在续费记录里。",
-    emptyText: "暂无续费记录",
+    linkHint: "选择总账本中尚未计入阶段的账单，关联后会出现在这里。",
+    emptyText: "暂无账单",
     getRecords: (txs) => txsForSubscriptionRenewalRecords(item, txs),
     getDayMap: (txs) => subscriptionRenewalDayMap(item, txs),
     buildTx: (d, amt, ledger) => buildSubscriptionRenewalTx(item, d, amt, ledger),
@@ -12139,12 +12279,12 @@ function getSubscriptionRenewalApi(item) {
       tags: [...new Set([...(t.tags || []), "订阅"])],
     }),
     findLinkable: (txs) => findLinkableSubscriptionCandidates(item, txs),
-    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔续费记录？此操作不可恢复。`,
-    deleteNotice: (periods) => `已删除 ${periods} 笔续费记录`,
+    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔账单？此操作不可恢复。`,
+    deleteNotice: (periods) => `已删除 ${periods} 笔账单`,
     supplementDoneMsg: (added, skipped) => (
       skipped > 0
-        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有记录`
-        : `已补录 ${added} 笔续费账单`
+        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有账单`
+        : `已补录 ${added} 笔账单`
     ),
   };
 }
@@ -12155,12 +12295,12 @@ function getRecurringRenewalApi(item) {
     kind: "recurring",
     item,
     displayName: title,
-    phaseTitle: "记账阶段",
-    recordLabel: "记录",
+    phaseTitle: "阶段",
+    recordLabel: "账单",
     supplementTitle: `补录 · ${title}`,
     linkTitle: `${title} · 关联已有账单`,
-    linkHint: "选择总账本中尚未计入记账阶段的账单，关联后将出现在记账记录里。",
-    emptyText: "暂无记账记录",
+    linkHint: "选择总账本中尚未计入阶段的账单，关联后会出现在这里。",
+    emptyText: "暂无账单",
     getRecords: (txs) => txsForRecurringRenewalRecords(item, txs),
     getDayMap: (txs) => recurringRenewalDayMap(item, txs),
     buildTx: (d, amt, ledger) => buildRecurringRenewalTx(item, d, amt, ledger),
@@ -12183,12 +12323,12 @@ function getRecurringRenewalApi(item) {
       tags: [...new Set([...(t.tags || []), "周期"])],
     }),
     findLinkable: (txs) => findLinkableRecurringCandidates(item, txs),
-    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔记账记录？此操作不可恢复。`,
-    deleteNotice: (periods) => `已删除 ${periods} 笔记账记录`,
+    deleteConfirmMsg: (periods) => `确定删除该阶段 ${periods} 笔账单？此操作不可恢复。`,
+    deleteNotice: (periods) => `已删除 ${periods} 笔账单`,
     supplementDoneMsg: (added, skipped) => (
       skipped > 0
-        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有记录`
-        : `已补录 ${added} 笔周期账单`
+        ? `已补录 ${added} 笔，跳过 ${skipped} 笔已有账单`
+        : `已补录 ${added} 笔账单`
     ),
   };
 }
@@ -12203,7 +12343,7 @@ async function applyRenewalBatchSupplement(plugin, api, dates, amount) {
       added: 0,
       skipped,
       message: skipped
-        ? `所选扣费日均已有记录（${skipped} 笔），无需补录`
+        ? `所选账单日均已有账单（${skipped} 笔），无需补录`
         : "没有需要补录的账单",
     };
   }
@@ -12229,7 +12369,7 @@ async function saveRenewalPhaseEdit(plugin, api, phase, start, end, amount, bill
   const item = api.item;
   const cycleItem = billingItem || resolveBillingItemForPhase(item, phase.txs || []);
   const targetDates = computeSubscriptionPeriodDates(cycleItem, start, end);
-  if (!targetDates.length) return { error: "该区间内没有符合周期的扣费日" };
+  if (!targetDates.length) return { error: "该区间内没有符合周期的账单日" };
 
   const targetSet = new Set(targetDates);
   const phaseTxs = phase.txs || [];
@@ -12298,7 +12438,7 @@ function openSupplementRenewalBill(app, plugin, api, onSaved) {
   const allTxs = plugin.store.data.transactions || [];
   const defaultStart = api.defaultStart(allTxs);
   const defaultEnd = dateKey(new Date());
-  const cycleLabel = api.kind === "recurring" ? "周期" : "订阅周期";
+  const cycleLabel = "周期";
 
   openPlgOverlay({
     title: api.supplementTitle,
@@ -12337,7 +12477,7 @@ function openSupplementRenewalBill(app, plugin, api, onSaved) {
           return new Notice("请填写自定义间隔天数");
         }
         const dates = computeSubscriptionPeriodDates(fields.getBillingItem(), start, end);
-        if (!dates.length) return new Notice(`该区间内没有符合${cycleLabel}的扣费日`);
+        if (!dates.length) return new Notice("该区间内没有符合周期的账单日");
 
         confirmBtn.disabled = true;
         confirmBtn.textContent = "处理中…";
@@ -12412,7 +12552,7 @@ function openStartNewRenewalPhase(app, plugin, api, onSaved) {
   else normalizeSingleRecurringPhases(item);
 
   const today = dateKey(new Date());
-  const cycleLabel = liveApi.kind === "recurring" ? "周期" : "订阅周期";
+  const cycleLabel = "周期";
   const presetAmount = item.amount || liveApi.defaultAmount() || "";
   const presetCycle = item.cycle || "monthly";
 
@@ -12457,7 +12597,7 @@ function openStartNewRenewalPhase(app, plugin, api, onSaved) {
         const billingItem = fields.getBillingItem();
         if (end) {
           const dates = computeSubscriptionPeriodDates(billingItem, start, end);
-          if (!dates.length) return new Notice(`该区间内没有符合${cycleLabel}的扣费日`);
+          if (!dates.length) return new Notice("该区间内没有符合周期的账单日");
         }
 
         confirmBtn.disabled = true;
@@ -12627,7 +12767,7 @@ function finalizeSubscriptionPhase(txs, unitAmount) {
 
 function openEditRenewalPhase(app, plugin, api, phase, phaseIndex, onSaved) {
   const item = api.item;
-  const cycleLabel = api.kind === "recurring" ? "周期" : "订阅周期";
+  const cycleLabel = "周期";
   openPlgOverlay({
     title: `修改 · 阶段 ${phaseIndex + 1}`,
     cls: "plg-recurring-overlay plg-subscription-overlay",
@@ -12709,6 +12849,19 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
       const summaryEl = header.createDiv({ cls: "plg-sub-phase-summary" });
       const headerActions = header.createDiv({ cls: "plg-sub-phase-header-actions" });
       headerActions.createEl("button", {
+        text: "编辑",
+        cls: "plg-btn-ghost",
+        attr: { type: "button", title: "改名称、金额、周期，或暂停" },
+      }).onclick = () => {
+        const live = refreshRenewalApi(plugin, api);
+        const done = () => {
+          refreshList();
+          onOuterRefresh?.();
+        };
+        if (live.kind === "subscription") openSubscriptionBill(app, plugin, { ...live.item }, null, done);
+        else openRecurringBill(app, plugin, { ...live.item }, done);
+      };
+      headerActions.createEl("button", {
         text: "补录",
         cls: "plg-btn-ghost",
         attr: { type: "button", title: "补录过往账单" },
@@ -12721,7 +12874,7 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
       headerActions.createEl("button", {
         text: "开启新阶段",
         cls: "plg-btn-primary",
-        attr: { type: "button", title: "从今天起新建续费阶段" },
+        attr: { type: "button", title: "从今天起开启新阶段" },
       }).onclick = () => {
         openStartNewRenewalPhase(app, plugin, api, () => {
           refreshList();
@@ -12753,15 +12906,22 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
           summaryEl.addClass("hidden");
           listEl.addClass("hidden");
           emptyEl.removeClass("hidden");
+          emptyEl.removeClass("plg-is-hidden");
           return;
         }
         summaryEl.removeClass("hidden");
         listEl.removeClass("hidden");
         emptyEl.addClass("hidden");
+        emptyEl.addClass("plg-is-hidden");
         const totalAmt = phases.reduce((s, p) => s + p.amount, 0);
         const totalPeriods = phases.reduce((s, p) => s + p.periods, 0);
-        summaryEl.createSpan({ text: `共 ${phases.length} 个阶段 · ${totalPeriods} 笔 · 合计 ` });
-        summaryEl.createSpan({ cls: "plg-sub-phase-summary-amt", text: fmtMoney(totalAmt) });
+        summaryEl.createDiv({
+          cls: "plg-sub-phase-summary-line",
+          text: `共 ${phases.length} 个阶段 · ${totalPeriods} 笔`,
+        });
+        const totalLine = summaryEl.createDiv({ cls: "plg-sub-phase-summary-total" });
+        totalLine.createSpan({ text: "合计 " });
+        totalLine.createSpan({ cls: "plg-sub-phase-summary-amt", text: fmtMoney(totalAmt) });
 
         phases.forEach((phase, idx) => {
           const block = listEl.createDiv({ cls: "plg-sub-phase-block" });
@@ -12772,7 +12932,7 @@ function openRenewalPhaseHistory(app, plugin, api, onOuterRefresh) {
           const range = phase.start === phase.end ? phase.start : `${phase.start} — ${phase.end}`;
           headMain.createSpan({ cls: "plg-sub-phase-range", text: range });
           const stats = bodyMain.createDiv({ cls: "plg-sub-phase-stats" });
-          stats.createSpan({ cls: "plg-sub-phase-stat-unit", text: `单价 ${fmtMoney(phase.unitAmount)}` });
+          stats.createSpan({ cls: "plg-sub-phase-stat-unit", text: `每期 ${fmtMoney(phase.unitAmount)}` });
           stats.createSpan({ cls: "plg-sub-phase-stat-sep", text: "·" });
           if (phase.cycleLabel) {
             stats.createSpan({ cls: "plg-sub-phase-stat-cycle", text: phase.cycleLabel });
@@ -13043,7 +13203,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
         popEmpty: "暂无订阅支出",
       },
       {
-        label: "自动续费",
+        label: "生效中",
         val: String(activeSubs.length),
         cls: "purple",
         icon: "🔄",
@@ -13058,7 +13218,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
             return {
               name: s.name,
               amtText: fmtMoney(st.amount),
-              sub: "已暂停 · 不计入自动续费",
+              sub: "已暂停 · 不自动生成",
             };
           }),
         ],
@@ -13107,7 +13267,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
       nameRow.createSpan({ cls: "plg-sub-card-name", text: item.name });
       nameRow.createSpan({
         cls: "plg-sub-card-badge" + (renewing ? " is-active" : " is-paused"),
-        text: renewing ? "续费中" : "已暂停",
+        text: renewing ? "生效中" : "已暂停",
       });
       textCol.createDiv({
         cls: "plg-sub-card-meta plg-muted",
@@ -13116,21 +13276,19 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
       const statsParts = [];
       const fullStats = subscriptionItemStats(item, allTxs);
       if (fullStats.periods > stats.periods) {
-        statsParts.push(`含 ${fullStats.periods - stats.periods} 笔未计入续费记录`);
+        statsParts.push(`含 ${fullStats.periods - stats.periods} 笔未计入阶段`);
       }
       const statsHint = statsParts.length ? ` · ${statsParts.join(" · ")}` : "";
       textCol.createDiv({
         cls: "plg-sub-card-stats",
-        text: renewing
-          ? `开始 ${stats.start} · 已扣 ${stats.periods} 期 · ${fmtMoney(stats.amount)}${statsHint}`
-          : `开始 ${stats.start} · ${stats.periods} 笔 · 累计 ${fmtMoney(stats.amount)}${statsHint}`,
+        text: `开始 ${stats.start} · ${stats.periods} 笔 · 合计 ${fmtMoney(stats.amount)}${statsHint}`,
       });
 
       const side = top.createDiv({ cls: "plg-sub-card-side" });
       if (renewing) {
         side.createDiv({ cls: "plg-sub-card-next", text: `下一笔 ${item.nextDate || "—"}` });
       } else {
-        const pauseHint = item.pausedAt ? `已于 ${item.pausedAt} 暂停` : "已暂停 · 不自动续费";
+        const pauseHint = item.pausedAt ? `已于 ${item.pausedAt} 暂停` : "已暂停 · 不自动生成";
         side.createDiv({
           cls: "plg-sub-card-next paused",
           text: stats.amount > 0 ? `累计 ${fmtMoney(stats.amount)}` : "暂无支出",
@@ -13142,51 +13300,8 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
         openSubscriptionPhaseHistory(plugin.app, plugin, item, () => renderAll());
       };
 
-      card.onclick = (e) => {
-        if (e.target.closest("button, .plg-sub-card-actions, .plg-sub-card-side")) return;
-        openAllHistory();
-      };
-
-      const actions = card.createDiv({ cls: "plg-sub-card-actions" });
-      actions.createEl("button", {
-        text: "续费记录",
-        cls: "plg-btn-ghost",
-        attr: { type: "button" },
-      }).onclick = (e) => {
-        e.stopPropagation();
+      card.onclick = () => {
         openSubscriptionPhaseHistory(plugin.app, plugin, item, () => renderAll());
-      };
-      actions.createEl("button", { text: "编辑", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        openSubscriptionBill(plugin.app, plugin, { ...item }, null, () => renderAll());
-      };
-      actions.createEl("button", {
-        text: renewing ? "暂停" : "开启新阶段",
-        cls: renewing ? "plg-btn-ghost" : "plg-btn-primary",
-        attr: { type: "button" },
-      }).onclick = async (e) => {
-        e.stopPropagation();
-        if (renewing) {
-          closeSubscriptionPhase(item, dateKey(new Date()));
-          await plugin.store.saveSubscription(item);
-          plugin.refreshView?.();
-          renderAll();
-        } else {
-          openStartNewSubscriptionPhase(plugin.app, plugin, item, () => renderAll());
-        }
-      };
-      actions.createEl("button", { text: "删除", cls: "plg-btn-ghost", attr: { type: "button" } }).onclick = (e) => {
-        e.stopPropagation();
-        confirmPlgAction({
-          title: "删除订阅规则",
-          message: "确定删除这条订阅规则吗？已入账的历史账单不会被删除。",
-          confirmText: "删除",
-          danger: true,
-          onConfirm: async () => {
-            await plugin.store.deleteSubscription(item.id);
-            renderAll();
-          },
-        });
       };
     });
   };
@@ -13209,7 +13324,7 @@ function renderSettingsSubscriptions(container, plugin, focusOpts = null) {
 const PLG_NAV_ICON_SVG = {
   ledger: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M741.939 95.754l-415.984 0c-131.539 0-157.866 30.505-157.985 155.152 4.099-0.146 4.099 0.608 4.099 0.608l-3.466 0c-34.467 0-44.053 28.16-44.053 62.877 0 34.724 9.586 62.874 44.053 62.874l-0.231-1.043 0 87.646 0.231-5.419c-34.467 0-44.053 28.151-44.053 62.867 0 34.733 9.586 62.877 44.053 62.877l-0.231-6.385 0 96.411 0.231-8.834c-34.467 0-44.053 28.144-44.053 62.858 0 34.733 2.26 70.631 36.728 70.631 0 0 0 0 6.445-0.068 0.933 109.403 25.781 129.585 158.233 129.585l415.984 0c115.763 0 153.895-27.271 153.895-136.519l0-541.113c0-132.162-34.573-155.007-153.895-155.007zM676.716 560.278c22.632 0 34.427 12.154 35.478 35.059 1.053 22.938-10.835 37.147-38.995 37.043-16.098-0.034-92.892-1.985-92.892-1.985l0 78.881c0 22.923-21.73 26.91-44.509 26.91-22.774 0-43.138-3.987-43.138-26.91l0-78.881-96.409 0c-22.586 0-35.059-12.137-35.059-35.059 0-15.236-0.298-5.153-0.205-6.283 1.739-21.329 13.781-28.776 35.264-28.776l96.41 0 0-52.588-96.41 0c-16.597 0-32.969-3.989-32.969-41.88 0-22.929 13.943-37 36.728-37l73.452 0-50.122-46.383-23.419-23.588c-15.185-15.296-15.526-39.304-2.038-55.61 0.805-0.976 1.139-2.191 2.038-3.115 16.109-16.212 42.197-16.212 58.305 0l3.074 3.115 75.003 75.527 78.069-78.642c16.108-16.212 42.188-16.212 58.287 0 16.1 16.21 16.1 42.522 0 58.725l-70.648 69.971 73.456 0c22.775 0 36.727 14.071 36.727 37 0 22.93-12.702 41.88-35.478 41.88l-96.41 0 0 52.588 96.41 0z\" fill=\"#1296db\"></path></svg>",
   stats: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0h1024v1024H0V0z\" fill=\"#202425\" opacity=\".01\"></path><path d=\"M921.6 546.133333A443.733333 443.733333 0 1 1 477.866667 102.4v443.733333h443.733333z\" fill=\"#11AA66\"></path><path d=\"M989.866667 477.866667A443.733333 443.733333 0 0 0 546.133333 34.133333v443.733334h443.733334z\" fill=\"#FFAA44\"></path></svg>",
-  add: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M530.485895 1.347368a485.052632 485.052632 0 1 1 0 970.105264 485.052632 485.052632 0 0 1 0-970.105264z m11.587368 242.526316h-23.174737a40.421053 40.421053 0 0 0-40.421052 40.421053V434.391579l-150.096842 0.053895a40.421053 40.421053 0 0 0-40.421053 40.421052v23.120842c0 22.312421 18.108632 40.421053 40.421053 40.421053h150.096842v150.096842c0 22.366316 18.162526 40.421053 40.421052 40.421053h23.174737a40.421053 40.421053 0 0 0 40.421053-40.421053V538.408421h150.096842a40.421053 40.421053 0 0 0 40.421053-40.421053v-23.066947a40.421053 40.421053 0 0 0-40.421053-40.421053h-150.150737V284.240842a40.421053 40.421053 0 0 0-40.421053-40.421053z\" fill=\"#EA5624\"></path></svg>",
+  add: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"512\" cy=\"512\" r=\"470\" fill=\"#EA5624\"/><path d=\"M472 286h80v146h146v80H552v146h-80V512H286v-80h186z\" fill=\"#fff\"/></svg>",
   reports: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M865.2 887H158.8c-23.5 0-42.5-19-42.5-42.5s19-42.5 42.5-42.5h706.4c23.5 0 42.5 19 42.5 42.5s-19 42.5-42.5 42.5z\" fill=\"#5F6165\"></path><path d=\"M235.6 753.5h-58c-18.8 0-34-15.2-34-34V552.4c0-18.8 15.2-34 34-34h58c18.8 0 34 15.2 34 34v167.1c0 18.7-15.3 34-34 34z\" fill=\"#F65509\"></path><path d=\"M438.7 753.5h-57.1c-19 0-34.5-15.4-34.5-34.5V291.4c0-19 15.4-34.5 34.5-34.5h57.1c19 0 34.5 15.4 34.5 34.5V719c0 19-15.5 34.5-34.5 34.5zM642.9 753.5h-58.2c-18.7 0-33.9-15.2-33.9-33.9V426.8c0-18.7 15.2-33.9 33.9-33.9h58.2c18.7 0 33.9 15.2 33.9 33.9v292.7c0 18.8-15.2 34-33.9 34zM846.4 753.5h-57.8c-18.8 0-34.1-15.3-34.1-34.1V171.1c0-18.8 15.3-34.1 34.1-34.1h57.8c18.8 0 34.1 15.3 34.1 34.1v548.3c-0.1 18.8-15.3 34.1-34.1 34.1z\" fill=\"#5F6165\"></path></svg>",
   settings: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M999.327304 629.365605c-45.555661-19.322766-77.546995-64.494531-77.546996-117.088285s31.991335-97.765519 77.546996-117.088285c19.322766-8.189782 29.559993-29.815924 23.161726-49.650552-7.549955-22.905796-16.507529-45.171765-26.872721-66.669941-8.957574-18.682939-31.351508-27.896444-50.546309-19.962593-46.067522 18.93887-100.964652 9.853331-138.458497-27.640513-38.261636-38.261636-46.963279-94.822316-26.360859-141.529665 8.573678-19.322766 1.023723-42.228562-17.659217-52.081893-26.616791-14.076187-54.6412-25.976964-83.689332-35.446399-19.962593-6.526232-41.46077 3.83896-49.650551 23.161726-19.322766 45.683626-64.494531 77.674961-117.216251 77.674961-52.72172 0-97.893484-32.1193-117.216251-77.802926-7.933851-19.450732-29.432028-29.815924-49.39462-23.289692-27.000687 8.829608-53.105616 19.706662-78.058857 32.503196-18.171078 9.34147-27.256617 31.223543-19.962593 50.290379 17.275321 45.29973 7.67792 98.533311-28.920167 135.131397-36.470122 36.470122-89.447772 46.067522-134.747502 29.048132-19.066836-7.166059-40.948908 2.047445-50.162412 20.346489-12.412638 24.185449-23.033761 49.650552-31.607439 76.011412-6.526232 19.962593 3.710995 41.588735 23.161726 49.906482 45.555661 19.322766 77.546995 64.494531 77.546996 117.088285s-31.991335 97.765519-77.546996 117.088285C5.804412 637.555387-4.56078 659.181529 1.965452 679.272087c8.573678 26.36086 19.194801 51.825962 31.607439 76.267343 9.213504 18.171078 30.967612 27.512548 50.162412 20.346488 45.29973-17.147355 98.27738-7.42199 134.747502 29.048132 36.598087 36.598087 46.067522 89.703703 28.920167 135.131398-7.42199 19.706662 2.687272 41.46077 21.498177 50.930205 23.673588 12.028742 48.242933 22.393934 73.836001 30.839647 20.730385 6.910128 43.38025-3.199133 51.442066-23.545622 18.682939-46.963279 64.494531-80.106302 118.112008-80.106303s99.429068 33.143023 118.112008 80.106303c8.061816 20.346489 30.711681 30.455751 51.442066 23.545622 18.427009-6.142336 36.342156-13.18043 53.745442-21.242246 19.322766-8.829608 29.815924-30.839647 22.265969-50.546309-17.147355-45.29973-7.67792-98.533311 28.920167-135.003433 38.645532-38.645532 96.10197-47.21921 142.937283-25.593068 19.066836 8.829608 41.972631 1.407619 52.209859-16.891424 16.379563-29.432028 29.943889-60.655571 40.565012-93.158767 6.526232-20.218524-3.83896-41.844666-23.161726-50.034448zM512.163258 685.926285c-95.718074 0-174.032861-78.314787-174.032861-174.032861s78.314787-174.032861 174.032861-174.032861 174.032861 78.314787 174.032861 174.032861-78.314787 174.032861-174.032861 174.032861z\" fill=\"#36A99E\"></path></svg>",
   bill: "<svg viewBox=\"0 0 1024 1024\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M814.250667 159.914667H210.432A39.253333 39.253333 0 0 0 170.666667 198.997333v715.434667a39.253333 39.253333 0 0 0 39.082666 39.253333h365.226667a17.066667 17.066667 0 0 0 13.312-27.136 231.594667 231.594667 0 0 1-38.912-76.458666 17.066667 17.066667 0 0 0-5.12-7.850667l-4.096-3.925333a76.288 76.288 0 0 1-22.528-54.272 256 256 0 0 1 127.829333-221.866667 75.776 75.776 0 0 1 58.026667-7.68l5.802667 1.706667a18.090667 18.090667 0 0 0 9.557333 0 227.84 227.84 0 0 1 113.322667 1.365333 17.066667 17.066667 0 0 0 21.162666-15.189333V198.997333a39.253333 39.253333 0 0 0-39.082666-39.082666z\" fill=\"#FFDEAD\"></path><path d=\"M568.149333 153.6V119.466667a34.133333 34.133333 0 0 0-34.133333-34.133334h-44.032a34.133333 34.133333 0 0 0-34.133333 34.133334v34.133333h-55.296v68.266667h223.573333V153.6z\" fill=\"#96DDFF\"></path><path d=\"M773.12 784.042667m-156.501333 0a156.501333 156.501333 0 1 0 313.002666 0 156.501333 156.501333 0 1 0-313.002666 0Z\" fill=\"#79DEB4\"></path><path d=\"M594.432 784.042667H773.12l-89.429333-154.965334a178.517333 178.517333 0 0 0-89.258667 154.965334z\" fill=\"#FCFEFF\"></path><path d=\"M758.272 271.701333H266.410667a17.066667 17.066667 0 0 0-17.066667 17.066667V870.4a17.066667 17.066667 0 0 0 17.066667 17.066667h271.872a17.066667 17.066667 0 0 0 13.653333-7.168 17.066667 17.066667 0 0 0 2.048-15.36c-1.536-4.608-3.242667-9.216-4.608-13.994667a17.066667 17.066667 0 0 0-5.12-7.850667l-4.096-3.925333a76.288 76.288 0 0 1-22.528-54.272 256 256 0 0 1 127.829333-221.866667 75.776 75.776 0 0 1 58.026667-7.68l5.802667 1.706667a18.090667 18.090667 0 0 0 9.557333 0 217.941333 217.941333 0 0 1 40.448-5.632 17.066667 17.066667 0 0 0 15.701333-17.066667V288.426667a17.066667 17.066667 0 0 0-16.725333-16.725334z\" fill=\"#FFF6E6\"></path><path d=\"M266.410667 403.114667m-134.144 0a134.144 134.144 0 1 0 268.288 0 134.144 134.144 0 1 0-268.288 0Z\" fill=\"#FFA742\"></path><path d=\"M580.266667 920.064H210.432a5.461333 5.461333 0 0 1-5.461333-5.632v-373.76a144.725333 144.725333 0 0 0 44.714666 12.288V870.4a17.066667 17.066667 0 0 0 17.066667 17.066667h209.237333a17.066667 17.066667 0 0 0 0-34.133334h-192.853333V552.96a150.698667 150.698667 0 0 0 97.962667-247.808h360.448v229.205333a17.066667 17.066667 0 0 0 34.133333 0V288.426667a17.066667 17.066667 0 0 0-17.066667-17.066667H341.333333a148.992 148.992 0 0 0-136.533333-5.973333v-66.389334a5.461333 5.461333 0 0 1 5.461333-5.632h173.568V221.866667a17.066667 17.066667 0 0 0 17.066667 17.066666h223.573333a17.066667 17.066667 0 0 0 17.066667-17.066666v-28.501334h172.714667a5.461333 5.461333 0 0 1 5.461333 5.632v351.402667a17.066667 17.066667 0 0 0 34.133333 0V198.997333a39.253333 39.253333 0 0 0-39.082666-39.082666H640.853333V153.6a17.066667 17.066667 0 0 0-17.066666-17.066667h-38.741334V119.466667a51.2 51.2 0 0 0-51.2-50.346667h-43.861333a51.2 51.2 0 0 0-50.346667 51.2v17.066667h-39.082666a17.066667 17.066667 0 0 0-17.066667 17.066666v5.632H210.432A39.253333 39.253333 0 0 0 170.666667 198.997333v86.869334a150.869333 150.869333 0 0 0 0 234.325333v394.24a39.253333 39.253333 0 0 0 39.082666 39.253333H580.266667a17.066667 17.066667 0 0 0 0-34.133333zM489.984 103.936h44.714667a17.066667 17.066667 0 0 1 17.066666 17.066667v17.066666h-78.506666v-17.066666a17.066667 17.066667 0 0 1 16.725333-17.066667zM417.28 170.666667h190.122667v34.133333H417.28zM148.992 403.114667a117.418667 117.418667 0 1 1 117.76 117.248 117.589333 117.589333 0 0 1-117.76-117.248z\" fill=\"#3D3D63\"></path><path d=\"M773.12 610.816a174.592 174.592 0 0 0-71.509333 15.701333l-3.413334-5.802666a17.066667 17.066667 0 0 0-22.869333-6.314667 196.437333 196.437333 0 0 0-97.621333 169.472 17.066667 17.066667 0 0 0 17.066666 17.066667h6.314667A173.226667 173.226667 0 1 0 773.12 610.816z m-95.061333 41.984L744.106667 768h-131.925334a162.816 162.816 0 0 1 65.877334-115.2z m95.061333 271.018667a139.776 139.776 0 0 1-138.581333-123.050667h138.581333a17.066667 17.066667 0 0 0 14.506667-25.088l-69.290667-119.466667a139.776 139.776 0 1 1 54.784 267.605334zM415.232 588.629333a17.066667 17.066667 0 0 0-23.722667 0L341.333333 638.122667a17.066667 17.066667 0 0 0 0 23.722666 16.042667 16.042667 0 0 0 11.776 4.949334 17.066667 17.066667 0 0 0 11.946667-4.949334l37.546667-37.546666 34.133333 34.133333a17.066667 17.066667 0 0 0 23.722667 0l64.341333-64.512 29.354667 29.354667a17.066667 17.066667 0 0 0 23.722666 0L682.666667 520.021333a17.066667 17.066667 0 0 0 0-23.722666 17.066667 17.066667 0 0 0-23.722667 0l-91.818667 91.989333-29.354666-29.354667a17.066667 17.066667 0 0 0-23.722667 0l-64.512 64.512zM220.672 419.157333a44.202667 44.202667 0 0 0 34.133333 4.437334l32.426667-8.704a10.752 10.752 0 0 1 8.533333 1.194666 10.069333 10.069333 0 0 1 5.12 6.656 11.264 11.264 0 0 1-7.850666 13.824l-48.64 12.970667a17.066667 17.066667 0 0 0 4.437333 32.938667c1.365333 0 20.48-4.949333 20.48-4.949334l1.536 5.461334a17.066667 17.066667 0 0 0 16.042667 12.458666 13.312 13.312 0 0 0 4.437333 0 17.066667 17.066667 0 0 0 11.776-20.48l-1.365333-5.461333a44.714667 44.714667 0 1 0-23.210667-86.357333l-32.256 8.704a11.434667 11.434667 0 0 1-8.533333-1.024 11.776 11.776 0 0 1-5.290667-6.826667 11.264 11.264 0 0 1 8.021333-13.653333l48.469334-13.141334a17.066667 17.066667 0 0 0 11.946666-20.48A17.066667 17.066667 0 0 0 279.893333 324.266667l-16.042666 4.437333-1.536-5.461333a17.066667 17.066667 0 0 0-32.426667 8.704l1.536 5.461333a44.714667 44.714667 0 0 0-10.752 81.92zM671.232 358.4H470.016a17.066667 17.066667 0 1 0 0 34.133333h201.216a17.066667 17.066667 0 1 0 0-34.133333zM671.232 414.208h-123.050667a17.066667 17.066667 0 0 0 0 34.133333h123.050667a17.066667 17.066667 0 0 0 0-34.133333z\" fill=\"#3D3D63\"></path></svg>",
@@ -13428,7 +13543,7 @@ function renderPlgNavAppearancePanel(panel, plugin, focusOpts) {
   const card = createPlgSettingsBlock(
     grid,
     "导航图标",
-    "底栏、子导航与三卡图标位置固定，可单独自定义。支持 Emoji、上传或 iconfont，未设置时用内置彩色图标。",
+    "底栏、子导航与三卡图标位置固定，可单独自定义。支持 Emoji、上传或 igoutu 彩色图标，未设置时用内置彩色图标。",
   );
   card.addClass("plg-settings-rich-block", "plg-nav-appearance-card");
   card.setAttr("data-settings-section", "appearance");
@@ -13463,7 +13578,7 @@ function renderPlgNavAppearancePanel(panel, plugin, focusOpts) {
 
 // ─── Plugin bootstrap (obsidian import in src/00-obsidian.ts) ────────────────
 
-const PLUGIN_VERSION = "4.0.31";
+const PLUGIN_VERSION = "4.0.32";
 const VIEW_TYPE = "plain-ledger-dashboard";
 const ICON_NAME = "wallet";
 
@@ -13814,6 +13929,13 @@ function reimbursementLabel(t) {
   return "待报销";
 }
 
+/** 统计用金额。待报销只是进度标记；已报回的部分不再算支出，收入不变。 */
+function flowStatAmount(t) {
+  const amt = roundMoney(t?.amount);
+  if (!t || t.flow !== "expense" || !t.reimburse) return amt;
+  return roundMoney(Math.max(0, amt - Math.min(roundMoney(t.reimbursedAmount), Math.max(0, amt))));
+}
+
 function installmentLabel(t) {
   const i = Number(t?.installmentIndex) || 0;
   const n = Number(t?.installmentPeriods) || 0;
@@ -13919,7 +14041,7 @@ function reportFilterTrendPoints(flowList, period, refDate) {
     flowList.forEach((t) => {
       const d = parseInt(String(t.datetime).slice(8, 10), 10);
       if (!d) return;
-      dayMap[d] = (dayMap[d] || 0) + (Number(t.amount) || 0);
+      dayMap[d] = (dayMap[d] || 0) + flowStatAmount(t);
     });
     return Array.from({ length: daysInMonth }, (_, i) => {
       const day = i + 1;
@@ -13935,7 +14057,7 @@ function reportFilterTrendPoints(flowList, period, refDate) {
   flowList.forEach((t) => {
     const mk = String(t.datetime).slice(0, 7);
     if (!mk) return;
-    monthMap[mk] = (monthMap[mk] || 0) + (Number(t.amount) || 0);
+    monthMap[mk] = (monthMap[mk] || 0) + flowStatAmount(t);
   });
   const keys = Object.keys(monthMap).sort();
   if (period === "year") {
@@ -14411,7 +14533,7 @@ function monthSettleBalance(transactions, monthKey) {
   (transactions || []).forEach((t) => {
     if (!isSettleBaseTx(t)) return;
     if (!inRange(t.datetime, r.start, r.end)) return;
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "income") income += amt;
     else expense += amt;
   });
@@ -14427,7 +14549,7 @@ function yearToDateSettleBalance(transactions, year, throughMonth) {
   (transactions || []).forEach((t) => {
     if (!isSettleBaseTx(t)) return;
     if (!inRange(t.datetime, start, end)) return;
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "income") income += amt;
     else expense += amt;
   });
@@ -14444,7 +14566,7 @@ function yearToDateSettleBalanceThroughDate(transactions, refDate) {
   (transactions || []).forEach((t) => {
     if (!isSettleBaseTx(t)) return;
     if (!inRange(t.datetime, start, end)) return;
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "income") income += amt;
     else expense += amt;
   });
@@ -14574,7 +14696,7 @@ function earliestSettleYear(transactions) {
 }
 
 function sumFlow(list, flow) {
-  return list.filter((t) => t.flow === flow).reduce((a, t) => a + (Number(t.amount) || 0), 0);
+  return list.filter((t) => t.flow === flow).reduce((a, t) => a + flowStatAmount(t), 0);
 }
 
 function amountMatch(a, b) {
@@ -14666,7 +14788,7 @@ function fixedAutoExpenseInPeriod(allTx, period, refDate) {
       || (t.tags || []).includes("订阅")
       || (t.tags || []).includes("周期")
     ))
-    .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    .reduce((a, t) => a + flowStatAmount(t), 0);
 }
 
 function budgetOverrunCategoryHints(list, categories, budgetTotal) {
@@ -14711,6 +14833,9 @@ function applyUiStateToView(view, uiState) {
   if (uiState.homeSubview) view.homeSubview = uiState.homeSubview;
   if (uiState.period) view.period = uiState.period;
   if (uiState.reportFlow) view.reportFlow = uiState.reportFlow;
+  if (uiState.reportSummary === "income" || uiState.reportSummary === "expense" || uiState.reportSummary === "balance") {
+    view.reportSummary = uiState.reportSummary;
+  }
   if (typeof uiState.reportTopic === "string") view.reportTopic = uiState.reportTopic;
   if (uiState.reportPresetId) view._reportPresetId = uiState.reportPresetId;
   if (uiState.reportGroupMode) view.reportGroupMode = uiState.reportGroupMode;
@@ -14727,6 +14852,7 @@ function snapshotUiStateFromView(view) {
     homeSubview: view.homeSubview || "list",
     period: view.period || "month",
     reportFlow: view.reportFlow || "expense",
+    reportSummary: view.reportSummary || view.reportFlow || "expense",
     reportTopic: view.reportTopic || "",
     reportPresetId: view._reportPresetId || "",
     reportGroupMode: view.reportGroupMode || "category",
@@ -14820,8 +14946,9 @@ function categoryStats(list, categories, flow) {
     const k = t.category || "未分类";
     if (!map.has(k)) map.set(k, { amount: 0, count: 0 });
     const o = map.get(k);
-    o.amount += Number(t.amount) || 0;
-    o.count += 1;
+    const amt = flowStatAmount(t);
+    o.amount += amt;
+    if (amt > 0.004) o.count += 1;
   });
   return [...map.entries()]
     .map(([name, v]) => ({
@@ -14832,6 +14959,7 @@ function categoryStats(list, categories, flow) {
       pct: (v.amount / total) * 100,
       meta: getCategoryMeta(categories, name),
     }))
+    .filter((s) => s.amount > 0.004)
     .sort((a, b) => b.amount - a.amount);
 }
 
@@ -14917,8 +15045,9 @@ function subcategoryStats(list, categories, flow) {
     const key = `${cat}\0${sub}`;
     if (!map.has(key)) map.set(key, { cat, sub, amount: 0, count: 0 });
     const o = map.get(key);
-    o.amount += Number(t.amount) || 0;
-    o.count += 1;
+    const amt = flowStatAmount(t);
+    o.amount += amt;
+    if (amt > 0.004) o.count += 1;
   });
   const subCounts = new Map();
   map.forEach((v) => subCounts.set(v.sub, (subCounts.get(v.sub) || 0) + 1));
@@ -14947,6 +15076,7 @@ function subcategoryStats(list, categories, flow) {
         meta,
       };
     })
+    .filter((s) => s.amount > 0.004)
     .sort((a, b) => b.amount - a.amount);
 }
 
@@ -14971,7 +15101,7 @@ function dailyExpenseSeries(list, year, month) {
   const arr = new Array(days).fill(0);
   list.filter((t) => t.flow === "expense").forEach((t) => {
     const d = parseDateTime(t.datetime);
-    if (d >= r.start && d <= r.end) arr[d.getDate() - 1] += Number(t.amount) || 0;
+    if (d >= r.start && d <= r.end) arr[d.getDate() - 1] += flowStatAmount(t);
   });
   return arr;
 }
@@ -14980,7 +15110,7 @@ function monthlyFlowPoints(list, year, flow = "expense") {
   const arr = new Array(12).fill(0);
   list.filter((t) => t.flow === flow).forEach((t) => {
     const d = parseDateTime(t.datetime);
-    if (d.getFullYear() === year) arr[d.getMonth()] += Number(t.amount) || 0;
+    if (d.getFullYear() === year) arr[d.getMonth()] += flowStatAmount(t);
   });
   return arr.map((value, i) => ({
     value,
@@ -15017,7 +15147,7 @@ function recentWeeklyFlowPoints(allTx, refDate, count = 7, flow = "expense") {
     we.setHours(23, 59, 59, 999);
     const total = allTx
       .filter((t) => t.flow === flow && inRange(t.datetime, ws, we))
-      .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      .reduce((a, t) => a + flowStatAmount(t), 0);
     const day = ws.getDay() || 7;
     const th = new Date(ws);
     th.setDate(ws.getDate() + 4 - day);
@@ -15044,7 +15174,7 @@ function weekDailyFlowPoints(allTx, refDate, flow = "expense") {
     de.setHours(23, 59, 59, 999);
     const total = allTx
       .filter((t) => t.flow === flow && inRange(t.datetime, ds, de))
-      .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      .reduce((a, t) => a + flowStatAmount(t), 0);
     points.push({
       value: total,
       label: weekdayLabels[i],
@@ -15223,7 +15353,7 @@ function dailyFlowMap(list, year, month) {
     const d = parseDateTime(t.datetime);
     if (d < r.start || d > r.end) return;
     const day = d.getDate();
-    const amt = Number(t.amount) || 0;
+    const amt = flowStatAmount(t);
     if (t.flow === "expense") map[day].expense += amt;
     else if (t.flow === "income") map[day].income += amt;
     map[day].count += 1;
@@ -16144,9 +16274,16 @@ class LedgerStore {
 
   async generateRecurring(id) {
     const item = (this.data.recurring || []).find((r) => r.id === id);
-    if (!item || item.active === false) return;
+    if (!item || !isRecurringActive(item)) return false;
     const dateStr = item.nextDate || dateKey(new Date());
-    await this._generateRecurringAt(item, dateStr);
+    return this._generateRecurringAt(item, dateStr);
+  }
+
+  async generateSubscription(id) {
+    const item = (this.data.subscriptions || []).find((s) => s.id === id);
+    if (!item || !isSubscriptionRenewing(item)) return false;
+    const dateStr = item.nextDate || dateKey(new Date());
+    return this._generateSubscriptionAt(item, dateStr);
   }
 
   _installmentTx(plan, index, dateStr, time) {
@@ -16251,33 +16388,11 @@ class LedgerStore {
     const pay = roundMoney(amount);
     if (left <= 0 || pay <= 0) return false;
     const got = roundMoney(Math.min(pay, left));
-    const now = new Date();
-    const income = {
-      id: uid(),
-      datetime: `${dateKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
-      flow: "income",
-      category: "报销到账",
-      subcategory: tx.category || "",
-      amount: got,
-      note: `报销入账 · ${tx.note || tx.subcategory || tx.category || ""}`.replace(/\s+$/, ""),
-      reimburse: false,
-      reimbursedAmount: 0,
-      discount: 0,
-      tags: [],
-      member: "",
-      ledger: tx.ledger || this.data.ledger || "",
-      accountOut: "",
-      accountIn: "",
-      source: "reimburse",
-      reimburseFor: tx.id,
-    };
+    // 支出在事件发生时已经入账。报销回来只把这笔标成已报销，不再另记一笔收入。
     tx.reimbursedAmount = roundMoney((Number(tx.reimbursedAmount) || 0) + got);
-    this.data.transactions.unshift(income);
-    this._ensureCategoryForTx(income);
     await this.save();
-    await appendPlainLedgerDailyNote(this.plugin.app, this.plugin, income);
     await this.processCarryovers();
-    return true;
+    return { got, left: reimbursementOutstanding(tx) };
   }
 
   async recordPendingDue(kind, id) {
@@ -16769,6 +16884,9 @@ class LedgerDashboardView extends ItemView {
     this.period = ui.period;
     this.refDate = new Date();
     this.reportFlow = ui.reportFlow || "expense";
+    this.reportSummary = (ui.reportSummary === "income" || ui.reportSummary === "expense" || ui.reportSummary === "balance")
+      ? ui.reportSummary
+      : this.reportFlow;
     this.listSearch = ui.listSearch || "";
     this.listCategory = ui.listCategory || "all";
     this.listReimburseOnly = !!ui.listReimburseOnly;
@@ -17192,7 +17310,13 @@ class LedgerDashboardView extends ItemView {
           text: f === "expense" ? "支出" : "收入",
           cls: this.reportFlow === f ? "active" : "",
         });
-        b.onclick = () => { this.reportFlow = f; persistDashboardUiState(this.plugin, this); this.render(); };
+        b.onclick = () => {
+          this.reportFlow = f;
+          this.reportSummary = f;
+          this.expandedReportCats.clear();
+          persistDashboardUiState(this.plugin, this);
+          this.render();
+        };
       });
     }
     if (this.period !== "all") {
@@ -17267,15 +17391,13 @@ class LedgerDashboardView extends ItemView {
       this.renderCalendarInto(immersive, scroll);
       return;
     }
-    const isMobileHome = this.root?.hasClass("plg-mobile");
     this.renderHomeSummary(immersive, data, now);
-    if (!isMobileHome) {
-      renderPendingDuesPanel(immersive, this.plugin, {
-        limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
-        collapsible: true,
-        onRefresh: () => this.render(),
-      });
-    }
+    const pendingSlot = scroll.createDiv({ cls: "plg-home-pending-slot" });
+    renderPendingDuesPanel(pendingSlot, this.plugin, {
+      limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
+      listOnly: true,
+      onRefresh: () => this.render(),
+    });
     const listCard = scroll.createDiv({ cls: "plg-card plg-home-list-card" });
     this.renderHomeBillSection(listCard, data, now);
   }
@@ -17288,7 +17410,6 @@ class LedgerDashboardView extends ItemView {
 
     const mExp = sumFlow(monthTxBase, "expense");
     const mInc = sumFlow(monthTxBase, "income");
-    const balance = mInc - mExp;
     const budgetExp = mExp;
     const budget = Number(this.plugin.settings.monthlyBudget) || 0;
     // 预算填 0 = 不启用；此时不算百分比、超支、剩余，避免把「未设置」显示成大红负数
@@ -17337,16 +17458,49 @@ class LedgerDashboardView extends ItemView {
         text: `环${sign}${expChain.pct.toFixed(1)}%`,
       });
     }
-    const sideStats = mainRow.createDiv({ cls: "plg-banner-side-stats" });
-    const incLine = sideStats.createDiv({ cls: "plg-banner-side-line" });
-    incLine.createSpan({ cls: "plg-banner-side-label", text: "收入" });
-    incLine.createSpan({ cls: "plg-banner-side-val inc", text: fmtMoney(mInc) });
-    const balLine = sideStats.createDiv({ cls: "plg-banner-side-line" });
-    balLine.createSpan({ cls: "plg-banner-side-label", text: BALANCE_TERM_MONTHLY });
-    balLine.createSpan({
-      cls: "plg-banner-side-val " + (balance >= 0 ? "inc" : "over"),
-      text: fmtMoney(balance),
+    const pendingDues = collectPendingDues(data, now);
+    const pendingTotal = pendingDues.reduce((sum, due) => sum + due.amount, 0);
+    const pendingOverdue = pendingDues.filter((due) => due.overdue).length;
+    const pendingOpen = !!this.plugin.settings.uiState?.pendingDuesExpanded;
+    const sideStats = mainRow.createDiv({
+      cls: "plg-banner-side-stats plg-banner-pending"
+        + (pendingDues.length ? " is-button" : " is-done")
+        + (pendingOverdue ? " is-overdue" : "")
+        + (pendingOpen ? " is-open" : ""),
     });
+    if (!pendingDues.length) {
+      sideStats.setText("本月已入完");
+    } else {
+      sideStats.setAttr("role", "button");
+      sideStats.setAttr("tabindex", "0");
+      sideStats.setAttr("aria-expanded", pendingOpen ? "true" : "false");
+      sideStats.setAttr("aria-label", `待入账 ${pendingDues.length} 笔，合计 ${fmtMoney(pendingTotal)}`);
+      if (pendingOverdue) sideStats.setAttr("title", `${pendingOverdue} 笔已到期`);
+      sideStats.createDiv({ cls: "plg-banner-pending-label", text: `待入账 ${pendingDues.length} 笔` });
+      sideStats.createDiv({
+        cls: "plg-banner-pending-amt" + (pendingOverdue ? " is-overdue" : ""),
+        text: fmtMoney(pendingTotal),
+      });
+      const togglePending = () => {
+        this.plugin.settings.uiState = this.plugin.settings.uiState || {};
+        const next = !this.plugin.settings.uiState.pendingDuesExpanded;
+        this.plugin.settings.uiState.pendingDuesExpanded = next;
+        if (!next) this.plugin.settings.uiState.pendingDuesShowAll = false;
+        this.plugin.saveSettings();
+        this.render();
+      };
+      sideStats.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePending();
+      });
+      sideStats.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          togglePending();
+        }
+      });
+    }
     const sub = banner.createDiv({ cls: "plg-banner-sub" });
     const ytdInline = sub.createDiv({ cls: "plg-banner-ytd-inline" });
     ytdInline.createSpan({
@@ -17509,19 +17663,6 @@ class LedgerDashboardView extends ItemView {
         onCta: () => this.openBudgetEditor(),
       });
     }
-
-    if (isMobileHome) {
-      const pendingBottom = budgetCard.createDiv({ cls: "plg-budget-pending-bottom" });
-      const expandSlot = budgetCard.createDiv({ cls: "plg-budget-pending-expand" });
-      renderPendingDuesPanel(pendingBottom, this.plugin, {
-        limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
-        collapsible: true,
-        compact: true,
-        variant: "mobile-budget",
-        listHost: expandSlot,
-        onRefresh: () => this.render(),
-      });
-    }
   }
 
   renderHomeBillSection(listCard, data, now) {
@@ -17649,7 +17790,7 @@ class LedgerDashboardView extends ItemView {
       const d = parseDateTime(day + " 12:00");
       const dayExp = items
         .filter((t) => t.flow === "expense" && !isCarryoverTx(t))
-        .reduce((a, t) => a + t.amount, 0);
+        .reduce((a, t) => a + flowStatAmount(t), 0);
       const dayInc = items
         .filter((t) => t.flow === "income" && !isCarryoverTx(t))
         .reduce((a, t) => a + t.amount, 0);
@@ -17910,8 +18051,9 @@ class LedgerDashboardView extends ItemView {
     });
     flowSelect.onchange = () => {
       const next = flowSelect.value;
-      if (this.reportFlow === next) return;
+      if (this.reportFlow === next && this.reportSummary === next) return;
       this.reportFlow = next;
+      this.reportSummary = next;
       this.expandedReportCats.clear();
       persistDashboardUiState(this.plugin, this);
       this.render();
@@ -17962,16 +18104,42 @@ class LedgerDashboardView extends ItemView {
     const inc = sumFlow(list, "income");
     const exp = sumFlow(list, "expense");
     const bal = inc - exp;
+    const focus = this.reportSummary || this.reportFlow || "expense";
     const cards = parent.createDiv({ cls: "plg-summary-cards plg-report-period-mini" });
     [
-      { title: "收入", val: fmtMoney(inc), iconKey: "income", valCls: "plg-mini-inc" },
-      { title: "支出", val: fmtMoney(exp), iconKey: "expense", valCls: "plg-mini-exp" },
-      { title: "结余", val: fmtMoney(bal), iconKey: "balance", valCls: bal >= 0 ? "plg-mini-inc" : "plg-mini-exp" },
+      { id: "income", title: "收入", val: fmtMoney(inc), iconKey: "income", valCls: "plg-mini-inc" },
+      { id: "expense", title: "支出", val: fmtMoney(exp), iconKey: "expense", valCls: "plg-mini-exp" },
+      { id: "balance", title: "结余", val: fmtMoney(bal), iconKey: "balance", valCls: bal >= 0 ? "plg-mini-inc" : "plg-mini-exp" },
     ].forEach((c) => {
-      const mini = cards.createDiv({ cls: "plg-mini-card" });
+      const mini = cards.createDiv({
+        cls: "plg-mini-card plg-mini-card-link",
+      });
+      mini.setAttr("role", "button");
+      mini.setAttr("tabindex", "0");
+      mini.setAttr("aria-pressed", focus === c.id ? "true" : "false");
+      mini.setAttr("aria-label", `查看${c.title}明细`);
       renderPlgNavIcon(mini.createDiv({ cls: "plg-mini-icon" }), c.iconKey, { settings: this.plugin.settings });
       mini.createDiv({ cls: "plg-mini-title", text: c.title });
       mini.createDiv({ cls: c.valCls, text: c.val });
+      const activate = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (c.id === "balance") {
+          if (this.reportSummary === "balance") return;
+          this.reportSummary = "balance";
+        } else {
+          if (this.reportSummary === c.id && this.reportFlow === c.id) return;
+          this.reportFlow = c.id;
+          this.reportSummary = c.id;
+        }
+        this.expandedReportCats.clear();
+        persistDashboardUiState(this.plugin, this);
+        this.render();
+      };
+      mini.addEventListener("click", activate);
+      mini.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") activate(e);
+      });
     });
   }
 
@@ -18079,6 +18247,23 @@ class LedgerDashboardView extends ItemView {
       this.reportTopic,
       this._reportPresetId,
     );
+    if (this.reportSummary === "balance") {
+      const rows = list
+        .filter((t) => t.flow === "income" || t.flow === "expense")
+        .sort((a, b) => b.datetime.localeCompare(a.datetime));
+      const listCard = scroll.createDiv({ cls: "plg-card plg-report-list-card" });
+      const incN = rows.filter((t) => t.flow === "income").length;
+      const expN = rows.filter((t) => t.flow === "expense").length;
+      listCard.createDiv({
+        cls: "plg-card-title",
+        text: `结余明细 · 收入 ${incN} 笔 · 支出 ${expN} 笔`,
+      });
+      rows.forEach((t) => this.renderTxRow(listCard, t, data, { stacked: true }));
+      if (!rows.length) {
+        listCard.createDiv({ cls: "plg-empty", text: "该时段暂无收入或支出" });
+      }
+      return;
+    }
     const stats = reportStatsForGroup(list, data.categories, this.reportFlow, this.reportGroupMode);
     const flowList = list.filter((t) => t.flow === this.reportFlow);
     const total = sumFlow(flowList, this.reportFlow);
@@ -18368,6 +18553,15 @@ class LedgerDashboardView extends ItemView {
       this.clearHomeSummary(immersive);
       const now = new Date();
       this.renderHomeSummary(immersive, data, now);
+      const pendingSlot = this.root.querySelector(".plg-home-pending-slot");
+      if (pendingSlot) {
+        pendingSlot.empty();
+        renderPendingDuesPanel(pendingSlot, this.plugin, {
+          limit: this.plugin.settings.uiState?.pendingDuesShowAll ? 50 : 4,
+          listOnly: true,
+          onRefresh: () => this.render(),
+        });
+      }
       refreshPlainLedgerHomeCache(this.plugin);
     }
     const now = new Date();

@@ -101,7 +101,49 @@ const tests = [
     input: "可乐三",
     expect: (p) => p && !p.error && p.amount === 3,
   },
+  {
+    name: "周天记到最近的周日",
+    input: "周天理发20",
+    expect: (p) => p && !p.error && p.amount === 20 && String(p.datetime).startsWith(expectedWeekdayKey("", "天")) && !String(p.note || "").includes("周"),
+  },
+  {
+    name: "上周三",
+    input: "上周三午餐22",
+    expect: (p) => p && !p.error && p.amount === 22 && p.subcategory === "午餐" && String(p.datetime).startsWith(expectedWeekdayKey("上", "三")),
+  },
+  {
+    name: "这周五可以是还没到的那天",
+    input: "这周五打车10",
+    expect: (p) => p && !p.error && p.amount === 10 && String(p.datetime).startsWith(expectedWeekdayKey("这", "五")),
+  },
+  {
+    name: "星期天等同周天",
+    input: "星期天午餐15",
+    expect: (p) => p && !p.error && p.amount === 15 && String(p.datetime).startsWith(expectedWeekdayKey("", "日")),
+  },
 ];
+
+function expectedWeekdayKey(prefix, dayChar) {
+  const index = { 天: 0, 日: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const week = new Date(today);
+  week.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const weekday = index[dayChar];
+  if (prefix === "上") week.setDate(week.getDate() - 7);
+  else if (prefix === "下") week.setDate(week.getDate() + 7);
+  else if (!prefix) {
+    const add = weekday === 0 ? 6 : weekday - 1;
+    const thisWeek = new Date(week);
+    thisWeek.setDate(week.getDate() + add);
+    if (thisWeek.getTime() > today.getTime()) week.setDate(week.getDate() - 7);
+  }
+  const add = weekday === 0 ? 6 : weekday - 1;
+  const d = new Date(week);
+  d.setDate(week.getDate() + add);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 let failed = 0;
 for (const t of tests) {
