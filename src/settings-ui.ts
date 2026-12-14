@@ -1856,7 +1856,30 @@ function renderSettingsCategories(container, plugin) {
 
   const renderList = () => {
     listEl.empty();
-    plugin.store.data.categories
+    const allCats = plugin.store.data.categories || [];
+    if (!allCats.length) {
+      listEl.createDiv({ cls: "plg-muted", text: "还没有分类。可载入内置的 18 类，已有账单会保留。" });
+      const loadBtn = listEl.createEl("button", {
+        text: "载入内置分类",
+        cls: "plg-btn-primary",
+        attr: { type: "button" },
+      });
+      loadBtn.onclick = async () => {
+        loadBtn.disabled = true;
+        const sample = typeof PLUGIN_EDITION === "string"
+          && (PLUGIN_EDITION === "public" || PLUGIN_EDITION === "trial24h");
+        const ok = sample
+          ? await plugin.store.ensurePublicEditionDefaults()
+          : await plugin.store.importBundledDefault(true);
+        const cats = plugin.store.data.categories?.length || 0;
+        const subs = (plugin.store.data.categories || []).reduce((n, c) => n + (c.subcategories?.length || 0), 0);
+        new Notice(ok && cats ? `已载入 ${cats} 类 · ${subs} 二级` : "没有找到内置分类");
+        plugin.refreshView(true);
+        renderList();
+      };
+      return;
+    }
+    allCats
       .filter((c) => (showFlow === "income" ? c.flow === "income" : c.flow !== "income"))
       .forEach((cat) => {
         const block = listEl.createDiv({ cls: "plg-cat-block" + (expanded.has(cat.name) ? " open" : "") });

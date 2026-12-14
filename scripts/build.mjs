@@ -39,9 +39,14 @@ const partFiles = [
 const editionChunks = [
   fs.readFileSync(path.join(editionDir, "00-edition.js"), "utf8"),
 ];
-const bundledDefaultPath = path.join(editionDir, "bundled-default.js");
+let bundledDefaultPath = path.join(editionDir, "bundled-default.js");
+if (!fs.existsSync(bundledDefaultPath)) {
+  const shared = path.join(root, "editions/public/bundled-default.js");
+  if (fs.existsSync(shared)) bundledDefaultPath = shared;
+}
 if (fs.existsSync(bundledDefaultPath)) {
   editionChunks.push(fs.readFileSync(bundledDefaultPath, "utf8"));
+  console.log(`Inlined ${path.relative(root, bundledDefaultPath)}`);
 }
 const parts = [
   fs.readFileSync(path.join(root, "src/00-obsidian.ts"), "utf8"),

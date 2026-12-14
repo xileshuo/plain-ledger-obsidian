@@ -2027,10 +2027,14 @@ class LedgerStore {
     const bundled = await this.peekBundledDefault();
     if (!bundled?.categories?.length) return false;
 
+    if ((this.data?.categories || []).length) return false;
     const fpExists = await this.plugin.app.vault.adapter.exists(this.filePath());
-    if (!fpExists) return this.importPublicSampleLedger(true);
-    if (!(this.data?.categories || []).length) return this.importPublicSampleLedger(true);
-    return false;
+    const hasTx = (this.data?.transactions || []).length > 0;
+    if (!fpExists || !hasTx) return this.importPublicSampleLedger(true);
+    this.data.categories = JSON.parse(JSON.stringify(bundled.categories));
+    if (!this.data.ledger) this.data.ledger = bundled.ledger || "默认账本";
+    await this.save();
+    return true;
   }
 
   async load() {
@@ -5116,9 +5120,14 @@ module.exports = class PlainLedgerPlugin extends Plugin {
         installments: [],
       };
     }
-    if (typeof PLUGIN_EDITION === "string" && PLUGIN_EDITION === "public") {
+    if (typeof PLUGIN_EDITION === "string" && (PLUGIN_EDITION === "public" || PLUGIN_EDITION === "trial24h")) {
       try {
-        await this.store.ensurePublicEditionDefaults();
+        const seeded = await this.store.ensurePublicEditionDefaults();
+        if (seeded) {
+          const cats = this.store.data.categories?.length || 0;
+          const subs = (this.store.data.categories || []).reduce((n, c) => n + (c.subcategories?.length || 0), 0);
+          new Notice(`已载入 ${cats} 类 · ${subs} 二级分类`);
+        }
       } catch (err) {
         console.warn("[PlainLedger] ensurePublicEditionDefaults:", err);
       }
@@ -5375,7 +5384,9 @@ module.exports = class PlainLedgerPlugin extends Plugin {
       await this.saveSettings();
       const cats = this.store.data.categories?.length || 0;
       const subs = (this.store.data.categories || []).reduce((n, c) => n + (c.subcategories?.length || 0), 0);
-      new Notice(`已加载 ${cats} 类 · ${subs} 二级分类，请在设置 → 分类 查看`);
+      new Notice(cats
+        ? `已加载 ${cats} 类 · ${subs} 二级分类，请在设置 → 分类 查看`
+        : "激活成功，但没有找到内置分类");
     } else {
       const txCount = this.store?.data?.transactions?.length || 0;
       if (txCount === 0) {
