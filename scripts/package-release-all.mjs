@@ -27,6 +27,14 @@ function packEdition(buildEdition, outKey) {
   for (const name of ["main.js", "manifest.json", "styles.css", "default-ledger.json"]) {
     fs.copyFileSync(path.join(root, name), path.join(releaseDir, name));
   }
+  // 个人版用独立 id，避免和社区插件 plain-ledger 撞号后被市场更新盖掉。
+  const installId = buildEdition === "personal" ? "plain-ledger-personal" : "plain-ledger";
+  if (buildEdition === "personal") {
+    const manifestPath = path.join(releaseDir, "manifest.json");
+    const personalManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    personalManifest.id = installId;
+    fs.writeFileSync(manifestPath, JSON.stringify(personalManifest, null, 2) + "\n");
+  }
   const vendorSrc = path.join(root, "vendor");
   if (fs.existsSync(vendorSrc)) {
     fs.cpSync(vendorSrc, path.join(releaseDir, "vendor"), { recursive: true });
@@ -49,12 +57,12 @@ function packEdition(buildEdition, outKey) {
   const label = labels[outKey] || outKey;
   fs.writeFileSync(
     path.join(releaseDir, "README.txt"),
-    `PlainLedger v${version} · ${label}\n\n安装：复制本目录全部内容到 你的库/.obsidian/plugins/plain-ledger/\n`,
+    `PlainLedger v${version} · ${label}\n\n安装：复制本目录全部内容到 你的库/.obsidian/plugins/${installId}/\n`,
     "utf8"
   );
   fs.writeFileSync(
     path.join(releaseDir, "README.md"),
-    `# PlainLedger v${version} (${label})\n\n复制到 \`.obsidian/plugins/plain-ledger/\` 并启用。\n`,
+    `# PlainLedger v${version} (${label})\n\n复制到 \`.obsidian/plugins/${installId}/\` 并启用。\n`,
     "utf8"
   );
   console.log(`✅ releases/v${version}-${outKey}/`);

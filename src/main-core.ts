@@ -1992,6 +1992,11 @@ function getEmbeddedPublicDefault() {
     : null;
 }
 
+function isPlainLedgerSampleEdition() {
+  return typeof PLUGIN_EDITION === "string"
+    && (PLUGIN_EDITION === "public" || PLUGIN_EDITION === "trial24h");
+}
+
 class LedgerStore {
   constructor(plugin) {
     this.plugin = plugin;
@@ -2021,30 +2026,45 @@ class LedgerStore {
   }
 
   async ensurePublicEditionDefaults() {
-    const isSampleEdition = typeof PLUGIN_EDITION === "string"
-      && (PLUGIN_EDITION === "public" || PLUGIN_EDITION === "trial24h");
-    if (!isSampleEdition) return false;
+    if (!isPlainLedgerSampleEdition()) return false;
     const bundled = await this.peekBundledDefault();
     if (!bundled?.categories?.length) return false;
-
     if ((this.data?.categories || []).length) return false;
-    const fpExists = await this.plugin.app.vault.adapter.exists(this.filePath());
+
     const hasTx = (this.data?.transactions || []).length > 0;
-    if (!fpExists || !hasTx) return this.importPublicSampleLedger(true);
-    this.data.categories = JSON.parse(JSON.stringify(bundled.categories));
-    if (!this.data.ledger) this.data.ledger = bundled.ledger || "默认账本";
-    await this.save();
+    let fpExists = false;
+    try {
+      fpExists = await this.plugin.app.vault.adapter.exists(this.filePath());
+    } catch (_) {
+      fpExists = false;
+    }
+    let seeded = false;
+    if (!fpExists || !hasTx) seeded = await this.importPublicSampleLedger(true);
+    else {
+      this.data.categories = JSON.parse(JSON.stringify(bundled.categories));
+      if (!this.data.ledger) this.data.ledger = bundled.ledger || "默认账本";
+      await this.save();
+      seeded = true;
+    }
+    if (!seeded) return false;
+    const cats = this.data.categories?.length || 0;
+    const subs = (this.data.categories || []).reduce((n, c) => n + (c.subcategories?.length || 0), 0);
+    new Notice(`已载入 ${cats} 类 · ${subs} 二级分类`);
+    this.plugin.settings.onboardingComplete = true;
+    this.plugin.settings.onboardingChoice = "sample";
+    this.plugin.settings.initialized = true;
+    await this.plugin.saveSettings();
     return true;
   }
 
   async load() {
     await this.ensureFolder();
     const fp = this.filePath();
-    const isPublic = typeof PLUGIN_EDITION === "string" && PLUGIN_EDITION === "public";
+    const sample = isPlainLedgerSampleEdition();
 
     if (!await this.plugin.app.vault.adapter.exists(fp)) {
-      if (isPublic) {
-        await this.importPublicSampleLedger(true);
+      if (sample) {
+        await this.ensurePublicEditionDefaults();
       } else if (this.plugin.settings.onboardingChoice === "sample") {
         await this.importBundledDefault();
       } else if (this.plugin.settings.onboardingChoice === "blank" || this.plugin.settings.onboardingComplete) {
@@ -2072,17 +2092,40 @@ class LedgerStore {
       await this.processDueRecurring();
       await this.processDueSubscriptions();
       await this.processCarryovers();
-      if (isPublic) {
-        this.plugin.settings.onboardingComplete = true;
-        this.plugin.settings.onboardingChoice = "sample";
-        this.plugin.settings.initialized = true;
-        await this.plugin.saveSettings();
-      }
       return;
     }
 
-    const raw = await this.plugin.app.vault.adapter.read(fp);
-    this.data = parseLedgerJson(raw);
+    let raw = "";
+    try {
+      raw = await this.plugin.app.vault.adapter.read(fp);
+    } catch (err) {
+      if (!sample) throw err;
+      console.warn("[PlainLedger] 账本暂时读不到，不覆盖原文件", err);
+      new Notice("账本文件还在同步，没有改动它");
+      return;
+    }
+    if (!String(raw || "").trim()) {
+      if (!sample) throw new Error("账本文件是空的");
+      new Notice("账本文件还是空的，同步完成前不会覆盖");
+      return;
+    }
+    try {
+      this.data = parseLedgerJson(raw);
+    } catch (err) {
+      if (!sample) throw err;
+      console.warn("[PlainLedger] 账本无法解析，不覆盖原文件", err);
+      new Notice("账本文件还没读完整，没有覆盖原文件");
+      return;
+    }
+    if (sample && !(this.data?.categories || []).length) {
+      const seeded = await this.ensurePublicEditionDefaults();
+      if (seeded) {
+        await this.processDueRecurring();
+        await this.processDueSubscriptions();
+        await this.processCarryovers();
+        return;
+      }
+    }
     if (!this.data.recurring) this.data.recurring = [];
     if (!this.data.subscriptions) this.data.subscriptions = [];
     if (!this.data.installments) this.data.installments = [];
@@ -2100,15 +2143,7 @@ class LedgerStore {
       }
     }
     if (this.repairOrphanedPendingDues()) await this.save();
-    if (isPublic) {
-      const seeded = await this.ensurePublicEditionDefaults();
-      if (seeded) {
-        this.plugin.settings.onboardingComplete = true;
-        this.plugin.settings.onboardingChoice = "sample";
-        this.plugin.settings.initialized = true;
-        await this.plugin.saveSettings();
-      }
-    }
+    if (sample) await this.ensurePublicEditionDefaults();
     await this.processDueRecurring();
     await this.processDueSubscriptions();
     await this.processCarryovers();
@@ -2152,6 +2187,13 @@ class LedgerStore {
     try {
       const raw = await this.plugin.app.vault.adapter.read(fp);
       const incoming = parseLedgerJson(raw);
+      const sample = isPlainLedgerSampleEdition();
+      const incomingCats = (incoming.categories || []).length;
+      const localCats = (this.data?.categories || []).length;
+      if (sample && !incomingCats && localCats) {
+        await this.save();
+        return false;
+      }
       const curSig = ledgerSyncSignature(this.data);
       const newSig = ledgerSyncSignature(incoming);
       if (newSig === curSig) return false;
@@ -2185,9 +2227,7 @@ class LedgerStore {
       this.data = incoming;
       if (!this.data.recurring) this.data.recurring = [];
       if (!this.data.subscriptions) this.data.subscriptions = [];
-      if (typeof PLUGIN_EDITION === "string" && PLUGIN_EDITION === "public") {
-        await this.ensurePublicEditionDefaults();
-      }
+      if (sample) await this.ensurePublicEditionDefaults();
       await this.processDueRecurring();
       await this.processDueSubscriptions();
       await this.processCarryovers();
@@ -5122,12 +5162,7 @@ module.exports = class PlainLedgerPlugin extends Plugin {
     }
     if (typeof PLUGIN_EDITION === "string" && (PLUGIN_EDITION === "public" || PLUGIN_EDITION === "trial24h")) {
       try {
-        const seeded = await this.store.ensurePublicEditionDefaults();
-        if (seeded) {
-          const cats = this.store.data.categories?.length || 0;
-          const subs = (this.store.data.categories || []).reduce((n, c) => n + (c.subcategories?.length || 0), 0);
-          new Notice(`已载入 ${cats} 类 · ${subs} 二级分类`);
-        }
+        await this.store.ensurePublicEditionDefaults();
       } catch (err) {
         console.warn("[PlainLedger] ensurePublicEditionDefaults:", err);
       }
