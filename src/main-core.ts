@@ -3417,6 +3417,7 @@ class LedgerDashboardView extends ItemView {
       }
     }
     this.insetObserver?.disconnect();
+    this.root?.removeClass("plg-search-focus-root");
     this.containerEl.empty();
   }
 
@@ -3678,7 +3679,11 @@ class LedgerDashboardView extends ItemView {
 
     this.root.querySelector(".plg-body")?.remove();
 
+    const motionKey = `${this.tab}:${this.homeSubview || ""}`;
+    const shouldEnter = !!this._plgMotionKey && this._plgMotionKey !== motionKey;
+    this._plgMotionKey = motionKey;
     const body = this.root.createDiv({ cls: "plg-body plg-body-split" });
+    if (shouldEnter) body.addClass("plg-body-enter");
     if (tabbar) this.root.insertBefore(body, tabbar);
 
     const inset = body.createDiv({ cls: "lifeos-sidebar-inset plg-sidebar-inset" });
@@ -4177,6 +4182,74 @@ class LedgerDashboardView extends ItemView {
         resetAndRefresh();
         persistDashboardUiState(this.plugin, this);
       }, 200);
+    });
+    const pageSplit = listCard.closest(".plg-page-split");
+    const collapseMotionEls = () => {
+      const els = [];
+      pageSplit?.querySelectorAll(".plg-page-fixed, .plg-home-pending-slot, .plg-list-head").forEach((el) => {
+        if (el.classList.contains("plg-home-pending-slot") && !el.childElementCount) return;
+        els.push(el);
+      });
+      const tabbar = this.root?.querySelector(".plg-tabbar");
+      if (tabbar) els.push(tabbar);
+      return els;
+    };
+    const clearCollapseInline = (els) => {
+      els.forEach((el) => {
+        el.style.maxHeight = "";
+      });
+    };
+    const reduceMotion = () => {
+      try {
+        return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      } catch (_) {
+        return false;
+      }
+    };
+    const setSearchFocus = (on) => {
+      if (!this.root?.hasClass("plg-mobile") || !pageSplit) return;
+      const els = collapseMotionEls();
+      if (reduceMotion()) {
+        pageSplit.toggleClass("plg-search-focus", on);
+        this.root.toggleClass("plg-search-focus-root", on);
+        clearCollapseInline(els);
+      } else if (on) {
+        els.forEach((el) => {
+          const h = Math.ceil(el.getBoundingClientRect().height);
+          el.dataset.plgCollapseH = String(h);
+          el.style.maxHeight = `${h}px`;
+        });
+        void pageSplit.offsetHeight;
+        pageSplit.addClass("plg-search-focus");
+        this.root.addClass("plg-search-focus-root");
+        els.forEach((el) => {
+          el.style.maxHeight = "0px";
+        });
+      } else {
+        els.forEach((el) => {
+          el.style.maxHeight = "0px";
+        });
+        pageSplit.removeClass("plg-search-focus");
+        this.root.removeClass("plg-search-focus-root");
+        void pageSplit.offsetHeight;
+        els.forEach((el) => {
+          const h = Number(el.dataset.plgCollapseH || 0);
+          el.style.maxHeight = h > 0 ? `${h}px` : "";
+        });
+        window.setTimeout(() => clearCollapseInline(els), 260);
+      }
+      if (on) {
+        const scrollEl = listCard.closest(".plg-page-scroll");
+        if (scrollEl) scrollEl.scrollTop = 0;
+      }
+      this.syncMobileInsets();
+      window.setTimeout(() => this.syncMobileInsets(), 260);
+    };
+    searchInput.addEventListener("focus", () => setSearchFocus(true));
+    searchInput.addEventListener("blur", () => {
+      window.setTimeout(() => {
+        if (document.activeElement !== searchInput) setSearchFocus(false);
+      }, 180);
     });
     catSel.onchange = () => {
       this.listCategory = catSel.value;

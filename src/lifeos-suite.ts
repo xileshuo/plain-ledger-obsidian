@@ -465,27 +465,54 @@ function getLifeOsMaxOverlayZIndex() {
   });
   // 设置页打开时再抬一档，避免个别主题 / 手机端模态 z-index 读偏导致二级弹层被盖
   try {
-    if (document.querySelector(".modal-container .vertical-tab-header, .modal-container .vertical-tab-content")) {
+    if (typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen()) {
       max = Math.max(max, 5000000);
     }
   } catch (_) { /* ignore */ }
   return max + 500;
 }
 
-function isObsidianSettingsOpen() {
-  for (const c of document.querySelectorAll(".modal-container")) {
-    if (!c.querySelector(".vertical-tab-content, .vertical-tab-header")) continue;
-    try {
-      const style = window.getComputedStyle(c);
-      if (style.display === "none" || style.visibility === "hidden") continue;
-      const rect = c.getBoundingClientRect();
-      if (rect.width < 40 || rect.height < 40) continue;
-    } catch (_) {
-      continue;
-    }
-    return true;
+function isVisibleModalContainer(container) {
+  if (!container) return false;
+  try {
+    const style = window.getComputedStyle(container);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    const rect = container.getBoundingClientRect();
+    return rect.width >= 40 && rect.height >= 40;
+  } catch (_) {
+    return false;
   }
-  return false;
+}
+
+function isObsidianSettingsOpen() {
+  try {
+    const setting = window.app?.setting;
+    const settingEl = setting?.modalEl || setting?.containerEl;
+    if (settingEl) {
+      const host = settingEl.closest?.(".modal-container") || settingEl;
+      if (isVisibleModalContainer(host) || (settingEl.classList?.contains("mod-settings") && settingEl.getClientRects?.().length)) {
+        return true;
+      }
+    }
+  } catch (_) { /* ignore */ }
+  for (const c of document.querySelectorAll(".modal-container")) {
+    if (!isVisibleModalContainer(c)) continue;
+    if (c.querySelector(".vertical-tab-content, .vertical-tab-header, .vertical-tab-content-container, .modal.mod-settings, .mod-settings, .setting-page")) {
+      return true;
+    }
+  }
+  const settingsModal = document.querySelector(".modal.mod-settings");
+  if (settingsModal) {
+    try {
+      const style = window.getComputedStyle(settingsModal);
+      if (style.display !== "none" && style.visibility !== "hidden" && settingsModal.getClientRects().length) {
+        return true;
+      }
+    } catch (_) { /* ignore */ }
+  }
+  const fallback = document.querySelector(".modal-container.mod-settings, .modal.mod-settings")?.closest(".modal-container")
+    || document.querySelector(".modal.mod-settings");
+  return isVisibleModalContainer(fallback);
 }
 
 function runLifeOsUpdateNotice(plugin) {

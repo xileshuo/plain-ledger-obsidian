@@ -1015,27 +1015,54 @@ function getLifeOsMaxOverlayZIndex() {
   });
   // 设置页打开时再抬一档，避免个别主题 / 手机端模态 z-index 读偏导致二级弹层被盖
   try {
-    if (document.querySelector(".modal-container .vertical-tab-header, .modal-container .vertical-tab-content")) {
+    if (typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen()) {
       max = Math.max(max, 5000000);
     }
   } catch (_) { /* ignore */ }
   return max + 500;
 }
 
-function isObsidianSettingsOpen() {
-  for (const c of document.querySelectorAll(".modal-container")) {
-    if (!c.querySelector(".vertical-tab-content, .vertical-tab-header")) continue;
-    try {
-      const style = window.getComputedStyle(c);
-      if (style.display === "none" || style.visibility === "hidden") continue;
-      const rect = c.getBoundingClientRect();
-      if (rect.width < 40 || rect.height < 40) continue;
-    } catch (_) {
-      continue;
-    }
-    return true;
+function isVisibleModalContainer(container) {
+  if (!container) return false;
+  try {
+    const style = window.getComputedStyle(container);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    const rect = container.getBoundingClientRect();
+    return rect.width >= 40 && rect.height >= 40;
+  } catch (_) {
+    return false;
   }
-  return false;
+}
+
+function isObsidianSettingsOpen() {
+  try {
+    const setting = window.app?.setting;
+    const settingEl = setting?.modalEl || setting?.containerEl;
+    if (settingEl) {
+      const host = settingEl.closest?.(".modal-container") || settingEl;
+      if (isVisibleModalContainer(host) || (settingEl.classList?.contains("mod-settings") && settingEl.getClientRects?.().length)) {
+        return true;
+      }
+    }
+  } catch (_) { /* ignore */ }
+  for (const c of document.querySelectorAll(".modal-container")) {
+    if (!isVisibleModalContainer(c)) continue;
+    if (c.querySelector(".vertical-tab-content, .vertical-tab-header, .vertical-tab-content-container, .modal.mod-settings, .mod-settings, .setting-page")) {
+      return true;
+    }
+  }
+  const settingsModal = document.querySelector(".modal.mod-settings");
+  if (settingsModal) {
+    try {
+      const style = window.getComputedStyle(settingsModal);
+      if (style.display !== "none" && style.visibility !== "hidden" && settingsModal.getClientRects().length) {
+        return true;
+      }
+    } catch (_) { /* ignore */ }
+  }
+  const fallback = document.querySelector(".modal-container.mod-settings, .modal.mod-settings")?.closest(".modal-container")
+    || document.querySelector(".modal.mod-settings");
+  return isVisibleModalContainer(fallback);
 }
 
 function runLifeOsUpdateNotice(plugin) {
@@ -1088,7 +1115,7 @@ function elevateLifeOsUpdateModal(modal) {
 }
 
 const USAGE_GUIDE_PATH = "PlainLedger 使用说明.md";
-const USAGE_GUIDE_VERSION = "2026-12-14-plainledger-v10";
+const USAGE_GUIDE_VERSION = "2026-12-29-plainledger-v11";
 
 const USAGE_GUIDE_CONTENT = `> **PlainLedger** 是运行在 Obsidian 里的独立记账面板——账单、分类、订阅规则都保存在**你的库内 JSON**，随 Obsidian / iCloud / Git 同步，不依赖第三方账 App，也不把数据上传到云端服务。
 
@@ -1217,6 +1244,8 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 粘贴支付宝 / 微信账单截图，自动识别金额与商户（首次需准备 OCR 语言包，可离线 \`vendor/lang\` 或联网下载）。
 
+手机上记一笔可用系统关闭，或从标题栏往下拉关闭。有取消或保存时，不再多一层关闭按钮。
+
 ---
 
 ## 六、账本：一眼看懂本月
@@ -1226,7 +1255,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 - **年累计结余**：当年 1 月起累计（**不含**结转）
 - **预算环**：设置本月预算后显示进度，超支高亮
 - **待入账**：订阅 / 周期到期项，在横幅右侧，不在收入或结余的位置
-- **账单列表**：按日分组，支持搜索、分类筛选、报销筛选
+- **账单列表**：按日分组，支持搜索、分类筛选、报销筛选。手机点搜索后，上方区域收起，搜索框留在键盘上方
 
 **月结行：** 每月 1 日系统自动生成，只读；日合计「支」不含月结。可在 **设置 → 基础与预算 → 月结自动结转** 关闭。
 
@@ -1259,7 +1288,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 ## 九、设置页说明
 
-Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.34**（版本号在标题末尾）。
+Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.35**（版本号在标题末尾）。分类编辑、新增和规则弹窗会叠在设置页上面。
 
 | Tab | 内容 |
 |------|------|
@@ -1512,6 +1541,12 @@ const PLUGIN_PHILOSOPHY_SUBTITLE =
 
 /** 按版本维护；弹窗默认展开最新版，历史版本点击展开 */
 const PLUGIN_CHANGELOG = {
+  "4.0.35": [
+    "手机：点账单搜索后，上方区域收起，搜索框留在键盘上方",
+    "设置：分类编辑、新增、规则弹窗叠在设置页上面，不再被挡住",
+    "原生界面：弹窗按钮让出系统底栏；有取消或保存时不再多一层关闭",
+    "动效：搜索收起、弹层进出、切页和记一笔切换更顺",
+  ],
   "4.0.34": [
     "分类：公版和试用版读到空账本时补上 18 个一级、117 个二级和 6 笔示意账单。已经有分类不覆盖。同步盘把空账本带回来时会再补一次，不再停在空白",
   ],
@@ -5062,11 +5097,35 @@ function getPlgApp() {
 
 /** 设置窗真正铺在屏幕上时才借用系统弹层。关过设置后 activeTab 还会留着，不能拿它判断。 */
 function shouldUseObsidianModalHost() {
-  return typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen();
+  if (typeof isObsidianSettingsOpen === "function" && isObsidianSettingsOpen()) return true;
+  try {
+    const settingsModal = document.querySelector(".modal.mod-settings");
+    return !!(settingsModal && settingsModal.getClientRects?.().length);
+  } catch (_) {
+    return false;
+  }
 }
 
 function overlayViewportRoot() {
   return document.body || document.documentElement;
+}
+
+function hasNativeMobileChrome() {
+  try {
+    const body = document.body;
+    if (!body) return false;
+    if (body.classList.contains("has-native-chrome") || body.classList.contains("is-native-sheet")) return true;
+    if (!(body.classList.contains("is-phone") || body.classList.contains("is-mobile") || body.classList.contains("is-ios"))) {
+      return false;
+    }
+    if (document.querySelector(".mobile-navbar, .mobile-toolbar, .navbar-action-bar, .mobile-navbar-actions")) return true;
+    const cs = getComputedStyle(body);
+    const navH = parseFloat(cs.getPropertyValue("--navbar-height")) || 0;
+    const toolH = parseFloat(cs.getPropertyValue("--mobile-toolbar-height")) || 0;
+    return navH > 8 || toolH > 8;
+  } catch (_) {
+    return false;
+  }
 }
 
 function presentOverlay(overlay) {
@@ -5077,10 +5136,9 @@ function presentOverlay(overlay) {
   }
   try { overlay.removeAttribute("popover"); } catch (_) { /* ignore */ }
   try { overlay.classList.add("plg-overlay-viewport"); } catch (_) { /* ignore */ }
-  // 原生 dialog 进最上层，盖住编辑区和右侧账本。挂在 body 上，主题色才继承得到。
-  try {
-    if (typeof overlay.showModal === "function" && !overlay.open) overlay.showModal();
-  } catch (_) { /* 旧环境继续用 fixed */ }
+  // 不用 dialog.showModal：模态层会锁死主文档，侧栏按钮点开后关不回去。
+  // 普通层自己铺满并压暗，页面保持可响应，侧栏才能再点一次收回。
+  try { overlay.setAttribute("data-plg-open", "1"); } catch (_) { /* ignore */ }
 }
 
 function dismissOverlay(overlay) {
@@ -5178,6 +5236,8 @@ class PlgOverlayModal extends Modal {
     if (cls) addClasses(this.modalEl, cls);
     if (tier === 2) this.modalEl.addClass("plg-overlay-tier2");
     else if (tier === 3) this.modalEl.addClass("plg-overlay-tier3");
+    if (isMobileCaptureUi()) this.modalEl.addClass("plg-obsidian-modal-mobile");
+    if (isMobileCaptureUi() && hasNativeMobileChrome()) this.modalEl.addClass("plg-native-chrome");
 
     elevatePlgModalLayer(this);
 
@@ -5198,13 +5258,72 @@ class PlgOverlayModal extends Modal {
       body.createEl("p", { text: "加载失败：" + (err.message || String(err)) });
       console.error("[PlainLedger]", err);
     }
+    markPhoneDismissChrome(this.modalEl);
+  }
+
+  close() {
+    if (this._plgClosing) return;
+    const finish = () => {
+      this._plgClosing = true;
+      super.close();
+    };
+    if (prefersReducedMotion() || !this.modalEl?.isConnected) {
+      finish();
+      return;
+    }
+    this._plgClosing = true;
+    this.modalEl.addClass("plg-modal-leaving");
+    this.modalEl.closest(".modal-container")?.addClass("plg-modal-leaving");
+    window.setTimeout(finish, 180);
   }
 
   onClose() {
     try { this.contentEl.empty(); } catch (_) { /* ignore */ }
     const idx = _plgOverlayModalStack.indexOf(this);
     if (idx >= 0) _plgOverlayModalStack.splice(idx, 1);
+    syncPlgOverlayOpenClass();
   }
+}
+
+function overlayHasDismissAction(root) {
+  if (!root?.querySelectorAll) return false;
+  const buttons = root.querySelectorAll("button");
+  for (const btn of buttons) {
+    const text = String(btn.textContent || "").replace(/\s+/g, "");
+    if (text === "取消" || text === "关闭" || text === "知道了" || text.startsWith("知道了")) return true;
+  }
+  return false;
+}
+
+function markPhoneDismissChrome(root) {
+  if (!root || !isMobileCaptureUi()) return;
+  if (overlayHasDismissAction(root)) root.addClass?.("plg-has-dismiss") || root.classList.add("plg-has-dismiss");
+}
+
+function prefersReducedMotion() {
+  try {
+    return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  } catch (_) {
+    return false;
+  }
+}
+
+function bindPhoneSheetSwipeClose(panel, close) {
+  if (!panel || !close || !isMobileCaptureUi()) return;
+  const head = panel.querySelector(".plg-overlay-head") || panel;
+  let startY = 0;
+  head.addEventListener("touchstart", (e) => {
+    startY = e.touches?.[0]?.clientY || 0;
+  }, { passive: true });
+  head.addEventListener("touchend", (e) => {
+    const endY = e.changedTouches?.[0]?.clientY || 0;
+    if (endY - startY > 72) close();
+  }, { passive: true });
+}
+
+function syncPlgOverlayOpenClass() {
+  const open = !!document.querySelector("dialog.plg-overlay, .plg-overlay, .modal.plg-obsidian-modal-host");
+  document.documentElement.classList.toggle("plg-overlay-open", open);
 }
 
 function closePlgOverlayModals() {
@@ -5221,8 +5340,10 @@ function openPlgOverlayViaObsidianModal(opts) {
   _plgOverlayModalStack.push(modal);
   modal.open();
   elevatePlgModalLayer(modal);
+  syncPlgOverlayOpenClass();
   return () => {
     try { modal.close(); } catch (_) { /* ignore */ }
+    syncPlgOverlayOpenClass();
   };
 }
 
@@ -5318,6 +5439,7 @@ function openPlgOverlay(opts) {
     // 只清 PlainLedger 自己的 overlay / 原生 Modal 叠层，勿误关其它 LifeOS 插件弹层
     document.querySelectorAll(".plg-overlay").forEach((el) => el.remove());
     closePlgOverlayModals();
+    syncPlgOverlayOpenClass();
   }
 
   const isCapture = String(cls).includes("plg-capture-overlay");
@@ -5327,9 +5449,12 @@ function openPlgOverlay(opts) {
     if (closer) return closer;
   }
 
-  const overlay = document.createElement("dialog");
+  const overlay = document.createElement("div");
   addClasses(overlay, "plg-overlay", "lifeos-overlay");
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
   presentOverlay(overlay);
+  syncPlgOverlayOpenClass();
 
   const depth = document.querySelectorAll(".lifeos-overlay, .plg-overlay").length;
   const floorZ = isCapture ? 1000050 : 1000000;
@@ -5346,6 +5471,10 @@ function openPlgOverlay(opts) {
   if (title) head.createEl("h2", { text: title });
   const closeBtn = head.createEl("button", { text: "×", cls: "plg-overlay-close", attr: { type: "button", "aria-label": "关闭" } });
   addClasses(closeBtn, "lifeos-overlay-close");
+  if (isMobileCaptureUi()) {
+    head.style.paddingRight = (isCapture && hasNativeMobileChrome()) ? "84px" : "12px";
+  }
+  if (isMobileCaptureUi() && hasNativeMobileChrome()) overlay.addClass("plg-native-chrome");
   const body = panel.createDiv({ cls: "plg-overlay-body" });
   addClasses(body, "lifeos-overlay-body");
   const releaseMobileFit = bindMobileOverlayViewport(overlay, panel, cls);
@@ -5356,14 +5485,27 @@ function openPlgOverlay(opts) {
     closed = true;
     releaseDrag?.();
     releaseMobileFit?.();
-    dismissOverlay(overlay);
-    overlay.remove();
+    document.removeEventListener("keydown", onOverlayKey, true);
+    const finish = () => {
+      dismissOverlay(overlay);
+      overlay.remove();
+      syncPlgOverlayOpenClass();
+    };
+    if (prefersReducedMotion() || !overlay.isConnected) {
+      finish();
+      return;
+    }
+    overlay.addClass("plg-overlay-leaving");
+    window.setTimeout(finish, 180);
   };
-  overlay.addEventListener("cancel", (e) => {
+  const onOverlayKey = (e) => {
+    if (e.key !== "Escape") return;
     e.preventDefault();
     close();
-  });
-  head.querySelector(".plg-overlay-close").onclick = close;
+  };
+  document.addEventListener("keydown", onOverlayKey, true);
+  closeBtn.onclick = close;
+  if (isCapture && isMobileCaptureUi()) bindPhoneSheetSwipeClose(panel, close);
   overlay.addEventListener("click", (e) => {
     if (e.target !== overlay) return;
     if (overlay._plgIgnoreBackdropUntil && Date.now() < overlay._plgIgnoreBackdropUntil) return;
@@ -5377,7 +5519,9 @@ function openPlgOverlay(opts) {
       if (z2 > readOverlayZ(overlay)) applyPlgOverlayZ(overlay, z2);
     } catch (_) { /* ignore */ }
     try {
+      syncPlgOverlayOpenClass();
       build(body, close);
+      markPhoneDismissChrome(panel);
       const mobileOverlay = body.closest(".plg-overlay-mobile-fit");
       if (mobileOverlay) scheduleMobileOverlaySync(mobileOverlay);
       else syncMobileCaptureOverlay();
@@ -5772,6 +5916,27 @@ function readSafeAreaBottom() {
   return n;
 }
 
+function readNativeTopClearance() {
+  if (!hasNativeMobileChrome()) return 0;
+  const cs = getComputedStyle(document.body);
+  const header = parseFloat(cs.getPropertyValue("--native-header-inset")) || 0;
+  const safe = parseFloat(cs.getPropertyValue("--safe-area-inset-top")) || 0;
+  const viewHeader = parseFloat(cs.getPropertyValue("--view-header-height")) || 44;
+  return Math.round(Math.max(header, safe + viewHeader, safe + 44) + 4);
+}
+
+function readNativeBottomClearance() {
+  const cs = getComputedStyle(document.body);
+  const navbar = parseFloat(cs.getPropertyValue("--navbar-height")) || 0;
+  const toolbar = parseFloat(cs.getPropertyValue("--mobile-toolbar-height")) || 0;
+  const safe = Math.max(
+    parseFloat(cs.getPropertyValue("--safe-area-inset-bottom")) || 0,
+    readSafeAreaBottom()
+  );
+  // 手机底栏默认 80px，原生 + 停在 Home Indicator 上方，弹层底边要整段让出。
+  return Math.round(Math.max(navbar, toolbar, safe + 64) + 8);
+}
+
 function measureMobileVisualViewport() {
   const vv = window.visualViewport;
   const ih = window.innerHeight || document.documentElement.clientHeight || 640;
@@ -5867,17 +6032,9 @@ function afterCaptureTabSwitch(bodyEl, panel) {
 
 /** 手机端：半透明悬浮层 + 面板贴 visualViewport（顶栏下、键盘上） */
 function bindMobileOverlayViewport(overlay, panel, cls = "") {
-  const mobileFit = String(cls).includes("plg-capture-overlay")
-    || String(cls).includes("plg-edit-overlay")
-    || (isMobileCaptureUi() && (
-      String(cls).includes("plg-settings-modal")
-      || String(cls).includes("plg-budget-edit-modal")
-      || String(cls).includes("plg-subscription-overlay")
-      || String(cls).includes("plg-recurring-overlay")
-      ||       String(cls).includes("plg-cat-edit-modal")
-      || String(cls).includes("plg-installment-sheet")
-    ));
-  if (!mobileFit || !isMobileCaptureUi()) return null;
+  // 手机端所有弹层都贴可视区域，避免确认框、规则、图标选择被底栏或键盘盖住。
+  const mobileFit = isMobileCaptureUi();
+  if (!mobileFit) return null;
 
   const isCaptureOverlay = String(cls).includes("plg-capture-overlay");
   overlay.addClass("plg-overlay-mobile-fit");
@@ -5935,15 +6092,19 @@ function bindMobileOverlayViewport(overlay, panel, cls = "") {
       const isEditOverlay = String(cls).includes("plg-edit-overlay");
       isCatEditModal = String(cls).includes("plg-cat-edit-modal");
       if (m.keyboardOpen) {
-        panelTop = m.top;
-        panelHeight = m.vvH;
+        const topClear = (isEditOverlay || isSettingsModal) ? readNativeTopClearance() : 0;
+        panelTop = m.top + topClear;
+        panelHeight = Math.max(240, Math.round(m.vvH - topClear));
       } else if (isCatEditModal) {
         // 分类编辑内容短：按内容高度贴底，不再强行 92% 视口留出大片空白。
         panelHeight = 0;
         panelTop = m.top;
       } else if (isEditOverlay || isSettingsModal) {
-        panelHeight = Math.round(m.vvH * 0.92);
-        panelTop = m.top + Math.max(0, m.vvH - panelHeight);
+        const clear = readNativeBottomClearance();
+        const topClear = Math.max(readNativeTopClearance(), Math.round(m.vvH * 0.06));
+        panelTop = m.top + topClear;
+        const floor = Math.max(panelTop + 240, (m.ih || m.vvH) - clear);
+        panelHeight = Math.max(240, Math.round(floor - panelTop));
       } else {
         const ratio = 0.78;
         const cap = 560;
@@ -5971,7 +6132,8 @@ function bindMobileOverlayViewport(overlay, panel, cls = "") {
         const keyboardUpSheet = inputFocused && kb >= 140;
         if (keyboardUpSheet) visibleBottom = vv.top + Math.min(vv.vvH, vv.ih - kb);
         if (overlay._plgSafeBottom == null) overlay._plgSafeBottom = readSafeAreaBottom();
-        const bottomGap = keyboardUpSheet ? 8 : Math.max(28, (overlay._plgSafeBottom || 0) + 12);
+        const nativeClear = (!keyboardUpSheet && hasNativeMobileChrome()) ? readNativeBottomClearance() : 0;
+        const bottomGap = keyboardUpSheet ? 8 : Math.max(28, (overlay._plgSafeBottom || 0) + 12, nativeClear);
         visibleBottom = Math.max(vv.top + 220, visibleBottom - bottomGap);
         const head = panel.querySelector(".plg-overlay-head");
         const sheetBody = panel.querySelector(".plg-overlay-body");
@@ -5994,17 +6156,24 @@ function bindMobileOverlayViewport(overlay, panel, cls = "") {
           "--plg-geom-radius": "16px 16px 0 0",
         });
       } else if (isCatEditModal && !keyboardUp) {
+        const nativeClear = hasNativeMobileChrome() ? readNativeBottomClearance() : 0;
         applyCssProps(panel, {
           "--plg-geom-left": `${vv.left}px`,
           "--plg-geom-width": `${vv.vvW}px`,
           "--plg-geom-min-height": "0",
           "--plg-geom-height": "auto",
-          "--plg-geom-max-height": `${Math.round(vv.vvH * 0.92)}px`,
-          "--plg-geom-bottom": "0",
+          "--plg-geom-max-height": `${Math.round(Math.max(240, vv.vvH * 0.92 - nativeClear))}px`,
+          "--plg-geom-bottom": `${nativeClear}px`,
           "--plg-geom-top": "auto",
           "--plg-geom-radius": "16px 16px 0 0",
         });
       } else {
+        const insetSheet = String(cls).includes("plg-edit-overlay") || String(cls).includes("plg-settings-modal");
+        const nativeClear = (!keyboardUp && hasNativeMobileChrome()) ? readNativeBottomClearance() : 0;
+        if (nativeClear > 0 && !insetSheet) {
+          panelHeight = Math.max(240, panelHeight - nativeClear);
+          panelTop = Math.max(vv.top, vv.top + vv.vvH - panelHeight - nativeClear);
+        }
         applyCssProps(panel, {
           "--plg-geom-left": `${vv.left}px`,
           "--plg-geom-width": `${vv.vvW}px`,
@@ -6013,7 +6182,7 @@ function bindMobileOverlayViewport(overlay, panel, cls = "") {
           "--plg-geom-height": `${panelHeight}px`,
           "--plg-geom-max-height": `${panelHeight}px`,
           "--plg-geom-bottom": "auto",
-          "--plg-geom-radius": "16px 16px 0 0",
+          "--plg-geom-radius": insetSheet ? "16px" : "16px 16px 0 0",
         });
       }
     }
@@ -8199,6 +8368,12 @@ function openCapturePanel(plugin, opts = {}) {
       );
     }
     applyCaptureTabVisibility(tabRoots, mode);
+    const enterPane = tabRoots?.[mode];
+    if (enterPane) {
+      enterPane.removeClass("plg-capture-tab-enter");
+      void enterPane.offsetWidth;
+      enterPane.addClass("plg-capture-tab-enter");
+    }
 
     const panel = bodyEl?.closest?.(".plg-overlay-panel");
     updateCaptureSheetMode(panel, mode);
@@ -13612,7 +13787,7 @@ function renderPlgNavAppearancePanel(panel, plugin, focusOpts) {
 
 // ─── Plugin bootstrap (obsidian import in src/00-obsidian.ts) ────────────────
 
-const PLUGIN_VERSION = "4.0.34";
+const PLUGIN_VERSION = "4.0.35";
 const VIEW_TYPE = "plain-ledger-dashboard";
 const ICON_NAME = "wallet";
 
@@ -17029,6 +17204,7 @@ class LedgerDashboardView extends ItemView {
       }
     }
     this.insetObserver?.disconnect();
+    this.root?.removeClass("plg-search-focus-root");
     this.containerEl.empty();
   }
 
@@ -17290,7 +17466,11 @@ class LedgerDashboardView extends ItemView {
 
     this.root.querySelector(".plg-body")?.remove();
 
+    const motionKey = `${this.tab}:${this.homeSubview || ""}`;
+    const shouldEnter = !!this._plgMotionKey && this._plgMotionKey !== motionKey;
+    this._plgMotionKey = motionKey;
     const body = this.root.createDiv({ cls: "plg-body plg-body-split" });
+    if (shouldEnter) body.addClass("plg-body-enter");
     if (tabbar) this.root.insertBefore(body, tabbar);
 
     const inset = body.createDiv({ cls: "lifeos-sidebar-inset plg-sidebar-inset" });
@@ -17789,6 +17969,74 @@ class LedgerDashboardView extends ItemView {
         resetAndRefresh();
         persistDashboardUiState(this.plugin, this);
       }, 200);
+    });
+    const pageSplit = listCard.closest(".plg-page-split");
+    const collapseMotionEls = () => {
+      const els = [];
+      pageSplit?.querySelectorAll(".plg-page-fixed, .plg-home-pending-slot, .plg-list-head").forEach((el) => {
+        if (el.classList.contains("plg-home-pending-slot") && !el.childElementCount) return;
+        els.push(el);
+      });
+      const tabbar = this.root?.querySelector(".plg-tabbar");
+      if (tabbar) els.push(tabbar);
+      return els;
+    };
+    const clearCollapseInline = (els) => {
+      els.forEach((el) => {
+        el.style.maxHeight = "";
+      });
+    };
+    const reduceMotion = () => {
+      try {
+        return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      } catch (_) {
+        return false;
+      }
+    };
+    const setSearchFocus = (on) => {
+      if (!this.root?.hasClass("plg-mobile") || !pageSplit) return;
+      const els = collapseMotionEls();
+      if (reduceMotion()) {
+        pageSplit.toggleClass("plg-search-focus", on);
+        this.root.toggleClass("plg-search-focus-root", on);
+        clearCollapseInline(els);
+      } else if (on) {
+        els.forEach((el) => {
+          const h = Math.ceil(el.getBoundingClientRect().height);
+          el.dataset.plgCollapseH = String(h);
+          el.style.maxHeight = `${h}px`;
+        });
+        void pageSplit.offsetHeight;
+        pageSplit.addClass("plg-search-focus");
+        this.root.addClass("plg-search-focus-root");
+        els.forEach((el) => {
+          el.style.maxHeight = "0px";
+        });
+      } else {
+        els.forEach((el) => {
+          el.style.maxHeight = "0px";
+        });
+        pageSplit.removeClass("plg-search-focus");
+        this.root.removeClass("plg-search-focus-root");
+        void pageSplit.offsetHeight;
+        els.forEach((el) => {
+          const h = Number(el.dataset.plgCollapseH || 0);
+          el.style.maxHeight = h > 0 ? `${h}px` : "";
+        });
+        window.setTimeout(() => clearCollapseInline(els), 260);
+      }
+      if (on) {
+        const scrollEl = listCard.closest(".plg-page-scroll");
+        if (scrollEl) scrollEl.scrollTop = 0;
+      }
+      this.syncMobileInsets();
+      window.setTimeout(() => this.syncMobileInsets(), 260);
+    };
+    searchInput.addEventListener("focus", () => setSearchFocus(true));
+    searchInput.addEventListener("blur", () => {
+      window.setTimeout(() => {
+        if (document.activeElement !== searchInput) setSearchFocus(false);
+      }, 180);
     });
     catSel.onchange = () => {
       this.listCategory = catSel.value;
