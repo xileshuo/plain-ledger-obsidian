@@ -4194,10 +4194,11 @@ class LedgerDashboardView extends ItemView {
       if (tabbar) els.push(tabbar);
       return els;
     };
+    const setCollapseMax = (el, value) => {
+      applyCssProps(el, { "--plg-collapse-max": value == null || value === "" ? "" : String(value) });
+    };
     const clearCollapseInline = (els) => {
-      els.forEach((el) => {
-        el.style.maxHeight = "";
-      });
+      els.forEach((el) => setCollapseMax(el, ""));
     };
     const reduceMotion = () => {
       try {
@@ -4217,24 +4218,20 @@ class LedgerDashboardView extends ItemView {
         els.forEach((el) => {
           const h = Math.ceil(el.getBoundingClientRect().height);
           el.dataset.plgCollapseH = String(h);
-          el.style.maxHeight = `${h}px`;
+          setCollapseMax(el, `${h}px`);
         });
         void pageSplit.offsetHeight;
         pageSplit.addClass("plg-search-focus");
         this.root.addClass("plg-search-focus-root");
-        els.forEach((el) => {
-          el.style.maxHeight = "0px";
-        });
+        els.forEach((el) => setCollapseMax(el, "0px"));
       } else {
-        els.forEach((el) => {
-          el.style.maxHeight = "0px";
-        });
+        els.forEach((el) => setCollapseMax(el, "0px"));
         pageSplit.removeClass("plg-search-focus");
         this.root.removeClass("plg-search-focus-root");
         void pageSplit.offsetHeight;
         els.forEach((el) => {
           const h = Number(el.dataset.plgCollapseH || 0);
-          el.style.maxHeight = h > 0 ? `${h}px` : "";
+          setCollapseMax(el, h > 0 ? `${h}px` : "");
         });
         window.setTimeout(() => clearCollapseInline(els), 260);
       }

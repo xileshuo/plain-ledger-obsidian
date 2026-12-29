@@ -10498,6 +10498,7 @@ span.plg-budget-val-inline {
 .plg-mobile .plg-page-split .plg-home-pending-slot,
 .plg-mobile .plg-page-split .plg-list-head {
   overflow: hidden;
+  max-height: var(--plg-collapse-max, none);
   transition:
     opacity var(--plg-dur-base) cubic-bezier(0.22, 1, 0.36, 1),
     transform var(--plg-dur-expand) cubic-bezier(0.22, 1, 0.36, 1),
@@ -10519,6 +10520,7 @@ span.plg-budget-val-inline {
 }
 
 .plg-mobile .plg-tabbar {
+  max-height: var(--plg-collapse-max, none);
   transition:
     opacity var(--plg-dur-base) cubic-bezier(0.22, 1, 0.36, 1),
     transform var(--plg-dur-expand) cubic-bezier(0.22, 1, 0.36, 1),

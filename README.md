@@ -1,7 +1,7 @@
 # PlainLedger
 > **付费 · 48 小时试用 · ¥39.9 永久激活**
 Obsidian 独立记账面板（LifeOS）。账单、分类、订阅规则保存在库内 JSON，随库同步。
-当前公开版本：**4.0.35 · 48 小时试用**
+当前公开版本：**4.0.36 · 48 小时试用**
 ## 定价与购买
 | 项目 | 说明 |
 | --- | --- |
@@ -210,7 +210,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 ## 九、设置页说明
 
-Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.35**（版本号在标题末尾）。分类编辑、新增和规则弹窗会叠在设置页上面。
+Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.36**（版本号在标题末尾）。分类编辑、新增和规则弹窗会叠在设置页上面。
 
 | Tab | 内容 |
 |------|------|
@@ -275,6 +275,10 @@ Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高
 
 **Obsidian 是你的知识库，PlainLedger 是你的账本——数据留在库里，记一笔、看统计、管订阅，都在同一个面板完成。**
 ## 更新日志
+### 4.0.36
+
+- 审核：手机搜索收起的高度改走样式变量，搜索框仍留在键盘上方
+
 ### 4.0.35
 
 - 手机：点账单搜索后，上方区域收起，搜索框留在键盘上方
@@ -312,11 +316,6 @@ Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高
 ### 4.0.28
 
 - 审核：首启卡改回浏览器 localStorage，消除 no-unsupported-api；保留 iconfont/favicon/OCR CDN
-
-### 4.0.27
-
-- 恢复：iconfont 在线搜索、订阅 favicon、OCR 语言包 CDN（产品能力保留）
-- 保留：设置页无 inline !important、英文 description、CSS 审核清理
 ---
 ## 分发说明
 本仓库用于社区插件 / BRAT / GitHub Release 分发与产品介绍，并附带 `src/` 等源码便于社区审核。
@@ -332,7 +331,7 @@ Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高
 
 PlainLedger is a paid LifeOS ledger panel for Obsidian. Bills, categories, and subscription rules stay in vault JSON and sync with your vault.
 
-Current public build: **4.0.35** (48-hour trial).
+Current public build: **4.0.36** (48-hour trial).
 
 ## LifeOS family
 

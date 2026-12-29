@@ -1288,7 +1288,7 @@ PlainLedger：数据在库里，和日记 / 项目 / 复盘同屏共存
 
 ## 九、设置页说明
 
-Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.35**（版本号在标题末尾）。分类编辑、新增和规则弹窗会叠在设置页上面。
+Obsidian **设置 → 第三方插件 → PlainLedger** 与面板激活页 **高级配置** 为同一入口。桌面端标题格式为 **PlainLedger 配置 · 个人版 v4.0.36**（版本号在标题末尾）。分类编辑、新增和规则弹窗会叠在设置页上面。
 
 | Tab | 内容 |
 |------|------|
@@ -1541,6 +1541,9 @@ const PLUGIN_PHILOSOPHY_SUBTITLE =
 
 /** 按版本维护；弹窗默认展开最新版，历史版本点击展开 */
 const PLUGIN_CHANGELOG = {
+  "4.0.36": [
+    "审核：手机搜索收起的高度改走样式变量，搜索框仍留在键盘上方",
+  ],
   "4.0.35": [
     "手机：点账单搜索后，上方区域收起，搜索框留在键盘上方",
     "设置：分类编辑、新增、规则弹窗叠在设置页上面，不再被挡住",
@@ -13787,7 +13790,7 @@ function renderPlgNavAppearancePanel(panel, plugin, focusOpts) {
 
 // ─── Plugin bootstrap (obsidian import in src/00-obsidian.ts) ────────────────
 
-const PLUGIN_VERSION = "4.0.35";
+const PLUGIN_VERSION = "4.0.36";
 const VIEW_TYPE = "plain-ledger-dashboard";
 const ICON_NAME = "wallet";
 
@@ -17981,10 +17984,11 @@ class LedgerDashboardView extends ItemView {
       if (tabbar) els.push(tabbar);
       return els;
     };
+    const setCollapseMax = (el, value) => {
+      applyCssProps(el, { "--plg-collapse-max": value == null || value === "" ? "" : String(value) });
+    };
     const clearCollapseInline = (els) => {
-      els.forEach((el) => {
-        el.style.maxHeight = "";
-      });
+      els.forEach((el) => setCollapseMax(el, ""));
     };
     const reduceMotion = () => {
       try {
@@ -18004,24 +18008,20 @@ class LedgerDashboardView extends ItemView {
         els.forEach((el) => {
           const h = Math.ceil(el.getBoundingClientRect().height);
           el.dataset.plgCollapseH = String(h);
-          el.style.maxHeight = `${h}px`;
+          setCollapseMax(el, `${h}px`);
         });
         void pageSplit.offsetHeight;
         pageSplit.addClass("plg-search-focus");
         this.root.addClass("plg-search-focus-root");
-        els.forEach((el) => {
-          el.style.maxHeight = "0px";
-        });
+        els.forEach((el) => setCollapseMax(el, "0px"));
       } else {
-        els.forEach((el) => {
-          el.style.maxHeight = "0px";
-        });
+        els.forEach((el) => setCollapseMax(el, "0px"));
         pageSplit.removeClass("plg-search-focus");
         this.root.removeClass("plg-search-focus-root");
         void pageSplit.offsetHeight;
         els.forEach((el) => {
           const h = Number(el.dataset.plgCollapseH || 0);
-          el.style.maxHeight = h > 0 ? `${h}px` : "";
+          setCollapseMax(el, h > 0 ? `${h}px` : "");
         });
         window.setTimeout(() => clearCollapseInline(els), 260);
       }
